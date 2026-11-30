@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Modern Game UI Guidance — A/B Evaluation Dashboard</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="hero">
+        <div>
+          <div class="hero-eyebrow">modern-game-ui-guidance · Playwright + AST Benchmark Suite</div>
+          <h1>A/B Evaluation Dashboard</h1>
+          <p>
+            Reproducible browser and static-analysis evaluation comparing unguided baseline Game UI
+            implementations against implementations guided by the offline
+            <code>modern-game-ui-guidance</code> hybrid RAG CLI and 15-rule legacy scanner.
+          </p>
+        </div>
+        <div id="env-pill" class="env-pill">Loading evals/results.json…</div>
+      </header>
+
+      <section id="kpi-grid" class="kpi-grid"></section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Per-Task A/B Benchmark Breakdown (10 Tasks · 60 Deterministic Checks)</h2>
+          <span style="font-size:12px;color:var(--muted);">Click any task row to inspect live Before/After sandboxes, check telemetry &amp; diff</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="task-table">
+            <thead>
+              <tr>
+                <th>Benchmark Task</th>
+                <th>Unguided Baseline</th>
+                <th>CLI-Guided</th>
+                <th>Legacy Scan Findings</th>
+                <th>CLI Hybrid Search</th>
+              </tr>
+            </thead>
+            <tbody id="task-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <h2 style="margin:0;">Interactive Task Inspector</h2>
+            <select id="task-select" class="task-select" aria-label="Select benchmark task"></select>
+          </div>
+          <div class="inspector-tabs" role="tablist">
+            <button class="tab-btn" type="button" role="tab" data-tab="sandboxes" aria-selected="true">Before / After Sandboxes</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="checks" aria-selected="false">Playwright &amp; AST Checks</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="diff" aria-selected="false">Code Diff</button>
+          </div>
+        </div>
+
+        <div id="cli-meta" class="cli-meta"></div>
+
+        <div id="view-sandboxes" class="split-grid">
+          <div class="sandbox-card">
+            <div class="sandbox-head">
+              <span>Before — Unguided Baseline (<code>negative-demo.html</code>)</span>
+              <span id="badge-baseline" class="badge badge-fail"></span>
+            </div>
+            <iframe id="frame-baseline" class="sandbox-frame" title="Baseline sandbox"></iframe>
+          </div>
+          <div class="sandbox-card">
+            <div class="sandbox-head">
+              <span>After — CLI-Guided (<code>demo.html</code>)</span>
+              <span id="badge-guided" class="badge badge-pass"></span>
+            </div>
+            <iframe id="frame-guided" class="sandbox-frame" title="Guided sandbox"></iframe>
+          </div>
+        </div>
+
+        <div id="view-checks" class="checks-grid" hidden>
+          <div>
+            <h3 style="margin:0 0 10px;font-size:14px;color:var(--fail);">Unguided Baseline Checks</h3>
+            <ul id="checks-baseline-list" class="check-list"></ul>
+          </div>
+          <div>
+            <h3 style="margin:0 0 10px;font-size:14px;color:var(--pass);">CLI-Guided Checks</h3>
+            <ul id="checks-guided-list" class="check-list"></ul>
+          </div>
+        </div>
+
+        <div id="view-diff" hidden>
+          <div id="diff-box" class="diff-box"></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./data/eval-fallback.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

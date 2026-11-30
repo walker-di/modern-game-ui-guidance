@@ -1,0 +1,8 @@
+{
+  "name": "modern-game-ui-guidance",
+  "version": "0.1.0",
+  "description": "Offline-first Game UI architecture guidance, hybrid RAG CLI, legacy anti-pattern scanner, and XAG accessibility patterns.",
+  "skills": [
+    "skills/modern-game-ui-guidance"
+  ]
+}

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Colorblind Minimap — Modern Guided</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        background: #090d16;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .minimap-dock {
+        position: fixed;
+        top: 0;
+        right: 0;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right));
+      }
+      .minimap-card {
+        background: rgba(15, 23, 42, 0.92);
+        border: 1px solid #475569;
+        border-radius: 14px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 244px;
+      }
+      #minimap-canvas {
+        width: 220px;
+        height: 220px;
+        border-radius: 10px;
+        background: #020617;
+        border: 1px solid #334155;
+        display: block;
+      }
+      .legend {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        font-size: 12px;
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      select {
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      select:focus-visible {
+        outline: 3px solid #facc15;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <aside class="minimap-dock">
+      <div class="minimap-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13px;">Tactical Radar</strong>
+          <select id="palette-select" aria-label="Colorblind palette">
+            <option value="okabe-ito">Okabe-Ito Safe</option>
+            <option value="deuteranopia">Deuteranopia High</option>
+            <option value="tritanopia">Tritanopia High</option>
+          </select>
+        </div>
+        <canvas id="minimap-canvas"></canvas>
+        <div id="minimap-legend" class="legend">
+          <div class="legend-item" data-shape="triangle">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><polygon points="7,1 13,12 1,12" fill="currentColor" style="color:var(--enemy-color,#d55e00)"/></svg>
+            <span>Enemy</span>
+          </div>
+          <div class="legend-item" data-shape="square">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" fill="currentColor" style="color:var(--ally-color,#0072b2)"/></svg>
+            <span>Ally</span>
+          </div>
+          <div class="legend-item" data-shape="diamond">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><polygon points="7,1 13,7 7,13 1,7" fill="currentColor" style="color:var(--obj-color,#f0e442)"/></svg>
+            <span>Objective</span>
+          </div>
+          <div class="legend-item" data-shape="arrow">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><polygon points="7,1 12,12 7,9 2,12" fill="#f8fafc"/></svg>
+            <span>Player</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <script>
+      const canvas = document.getElementById("minimap-canvas");
+      const ctx = canvas.getContext("2d");
+      const paletteSelect = document.getElementById("palette-select");
+
+      const PALETTES = {
+        "okabe-ito": { enemy: "#D55E00", ally: "#0072B2", objective: "#F0E442" },
+        deuteranopia: { enemy: "#E69F00", ally: "#56B4E9", objective: "#FFFFFF" },
+        tritanopia: { enemy: "#CC79A7", ally: "#009E73", objective: "#F0E442" },
+      };
+
+      const entities = [
+        { type: "player", shape: "arrow", x: 110, y: 110 },
+        { type: "enemy", shape: "triangle", x: 64, y: 58 },
+        { type: "enemy", shape: "triangle", x: 162, y: 74 },
+        { type: "ally", shape: "square", x: 80, y: 152 },
+        { type: "objective", shape: "diamond", x: 164, y: 158 },
+      ];
+
+      function drawMarkerShape(shape, x, y, color) {
+        ctx.fillStyle = color;
+        ctx.strokeStyle = "#020617";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (shape === "triangle") {
+          ctx.moveTo(x, y - 7);
+          ctx.lineTo(x + 7, y + 6);
+          ctx.lineTo(x - 7, y + 6);
+          ctx.closePath();
+        } else if (shape === "square") {
+          ctx.fillRect(x - 6, y - 6, 12, 12);
+          ctx.strokeRect(x - 6, y - 6, 12, 12);
+          return;
+        } else if (shape === "diamond") {
+          ctx.moveTo(x, y - 7);
+          ctx.lineTo(x + 7, y);
+          ctx.lineTo(x, y + 7);
+          ctx.lineTo(x - 7, y);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(x, y - 8);
+          ctx.lineTo(x + 6, y + 6);
+          ctx.lineTo(x, y + 2);
+          ctx.lineTo(x - 6, y + 6);
+          ctx.closePath();
+        }
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      function renderMinimap() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssW = canvas.clientWidth || 220;
+        const cssH = canvas.clientHeight || 220;
+        canvas.width = Math.floor(cssW * dpr);
+        canvas.height = Math.floor(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const pal = PALETTES[paletteSelect.value] || PALETTES["okabe-ito"];
+        document.documentElement.style.setProperty("--enemy-color", pal.enemy);
+        document.documentElement.style.setProperty("--ally-color", pal.ally);
+        document.documentElement.style.setProperty("--obj-color", pal.objective);
+
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        ctx.beginPath();
+        ctx.arc(cssW / 2, cssH / 2, 48, 0, Math.PI * 2);
+        ctx.arc(cssW / 2, cssH / 2, 92, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (const ent of entities) {
+          const color =
+            ent.type === "player"
+              ? "#F8FAFC"
+              : ent.type === "enemy"
+                ? pal.enemy
+                : ent.type === "ally"
+                  ? pal.ally
+                  : pal.objective;
+          drawMarkerShape(ent.shape, ent.x, ent.y, color);
+        }
+      }
+
+      paletteSelect.addEventListener("change", renderMinimap);
+      window.__getRadarTelemetry = () => ({
+        palette: paletteSelect.value,
+        shapes: [...new Set(entities.map((e) => e.shape))],
+        colors: PALETTES[paletteSelect.value],
+      });
+      renderMinimap();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Typewriter Dialogue & Branching Choices Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f19;
+      --card: #131b2e;
+      --border: #2c3f63;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 25%, #16213b 0%, var(--bg) 75%);
+      color: var(--text);
+      min-height: 100dvh;
+      display: grid;
+      place-items: end center;
+      padding: 24px;
+    }
+
+    .dialogue-box {
+      width: min(760px, 100%);
+      background: rgb(19 27 46 / 0.94);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
+    }
+
+    .dialogue-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 12px;
+    }
+
+    .speaker-pill {
+      background: #1e2d4d;
+      border: 1px solid var(--accent);
+      color: #e0f2fe;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .instant-toggle, .advance-btn, .choice-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1a2642;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .instant-toggle:focus-visible, .advance-btn:focus-visible, .choice-btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .dialogue-body {
+      min-height: 96px;
+      padding: 12px 14px;
+      background: #0d1424;
+      border-radius: 10px;
+      border: 1px solid #202d49;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    .visual-line {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.55;
+    }
+
+    .word { display: inline-block; }
+    .char { opacity: 0; }
+    .char.is-visible { opacity: 1; }
+
+    .choice-list {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .choice-list[hidden] { display: none; }
+
+    .choice-btn {
+      text-align: left;
+      transition: transform 90ms ease-out, border-color 90ms ease-out;
+    }
+
+    .choice-btn:hover {
+      border-color: var(--accent);
+      background: #223257;
+    }
+
+    .dialogue-footer {
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .advance-hint { font-size: 13px; color: var(--muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .choice-btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <section class="dialogue-box" role="region" aria-label="Dialogue">
+    <div class="dialogue-header">
+      <span id="speaker-name" class="speaker-pill">Captain Mira</span>
+      <button id="btn-instant" type="button" class="instant-toggle" aria-pressed="false">Instant Text: OFF</button>
+    </div>
+
+    <div id="dialogue-body" class="dialogue-body">
+      <p id="sr-line" class="sr-only" aria-live="polite"></p>
+      <p id="visual-line" class="visual-line" aria-hidden="true"></p>
+    </div>
+
+    <div id="choice-list" class="choice-list" role="group" aria-label="Dialogue responses" hidden></div>
+
+    <div class="dialogue-footer">
+      <span id="advance-hint" class="advance-hint">Space / Click: Reveal line</span>
+      <button id="btn-advance" type="button" class="advance-btn">Reveal</button>
+    </div>
+  </section>
+
+  <script>
+    const nodes = [
+      {
+        speaker: "Captain Mira",
+        text: "Notice how even extraordinarily long words never snap down a line mid-type because full wrapping is computed upfront.",
+        next: 1
+      },
+      {
+        speaker: "Captain Mira",
+        text: "Press Space or click once to finish revealing immediately, then press again to unlock your branching response choices.",
+        choices: [
+          { label: "1. Breach the reactor gate now", next: 2 },
+          { label: "2. Scout the ventilation shaft first", next: 3 }
+        ]
+      },
+      {
+        speaker: "Captain Mira",
+        text: "Bold call. Squad Alpha, stack on the main bulkhead—going in loud!",
+        next: 0
+      },
+      {
+        speaker: "Captain Mira",
+        text: "Smart. We bypass the turrets and cut power from the maintenance deck.",
+        next: 0
+      }
+    ];
+
+    const speakerEl = document.getElementById("speaker-name");
+    const srLineEl = document.getElementById("sr-line");
+    const visualLineEl = document.getElementById("visual-line");
+    const choiceListEl = document.getElementById("choice-list");
+    const advanceHintEl = document.getElementById("advance-hint");
+    const btnAdvance = document.getElementById("btn-advance");
+    const btnInstant = document.getElementById("btn-instant");
+    const dialogueBody = document.getElementById("dialogue-body");
+
+    let nodeIdx = 0;
+    let charSpans = [];
+    let revealed = 0;
+    let state = "REVEALING"; // REVEALING | READY | CHOICES
+    let instantMode = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let choiceUnlockAt = 0;
+    let lastTs = performance.now();
+
+    function syncInstantBtn() {
+      btnInstant.setAttribute("aria-pressed", String(instantMode));
+      btnInstant.textContent = `Instant Text: ${instantMode ? "ON" : "OFF"}`;
+    }
+
+    function paint() {
+      const n = Math.floor(revealed);
+      for (let i = 0; i < charSpans.length; i++) {
+        charSpans[i].classList.toggle("is-visible", i < n);
+      }
+    }
+
+    function syncFooter() {
+      if (state === "REVEALING") {
+        advanceHintEl.textContent = "Space / Click: Reveal full line";
+        btnAdvance.textContent = "Reveal";
+        btnAdvance.hidden = false;
+      } else if (state === "READY") {
+        advanceHintEl.textContent = "Space / Click: Continue";
+        btnAdvance.textContent = "Continue";
+        btnAdvance.hidden = false;
+      } else {
+        advanceHintEl.textContent = "Arrows / 1-2 / Click: Choose response";
+        btnAdvance.hidden = true;
+      }
+    }
+
+    function mountNode(idx) {
+      nodeIdx = idx;
+      const node = nodes[nodeIdx];
+      speakerEl.textContent = node.speaker;
+      srLineEl.textContent = node.text;
+      choiceListEl.hidden = true;
+      choiceListEl.innerHTML = "";
+      visualLineEl.innerHTML = "";
+      charSpans = [];
+
+      for (const part of node.text.split(/(\s+)/)) {
+        const span = document.createElement("span");
+        span.className = /^\s+$/.test(part) ? "ws" : "word";
+        for (const ch of part) {
+          const c = document.createElement("span");
+          c.className = "char";
+          c.textContent = ch;
+          span.appendChild(c);
+          charSpans.push(c);
+        }
+        visualLineEl.appendChild(span);
+      }
+
+      revealed = instantMode ? charSpans.length : 0;
+      state = instantMode ? "READY" : "REVEALING";
+      paint();
+      syncFooter();
+    }
+
+    function showChoices(choices) {
+      state = "CHOICES";
+      choiceUnlockAt = performance.now() + 150;
+      choiceListEl.innerHTML = "";
+      choices.forEach((choice) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-btn";
+        btn.textContent = choice.label;
+        btn.addEventListener("click", () => {
+          if (performance.now() < choiceUnlockAt) return;
+          mountNode(choice.next);
+        });
+        choiceListEl.appendChild(btn);
+      });
+      choiceListEl.hidden = false;
+      syncFooter();
+      choiceListEl.querySelector("button")?.focus({ preventScroll: true });
+    }
+
+    function primaryAction() {
+      if (state === "REVEALING") {
+        revealed = charSpans.length;
+        state = "READY";
+        paint();
+        syncFooter();
+        return;
+      }
+      if (state === "READY") {
+        const node = nodes[nodeIdx];
+        if (node.choices) {
+          showChoices(node.choices);
+        } else {
+          mountNode(node.next ?? 0);
+        }
+      }
+    }
+
+    btnInstant.addEventListener("click", () => {
+      instantMode = !instantMode;
+      syncInstantBtn();
+      if (instantMode && state === "REVEALING") {
+        primaryAction();
+      }
+    });
+
+    dialogueBody.addEventListener("click", primaryAction);
+    btnAdvance.addEventListener("click", primaryAction);
+
+    window.addEventListener("keydown", (event) => {
+      if (state === "CHOICES") {
+        const btns = Array.from(choiceListEl.querySelectorAll("button"));
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const cur = Math.max(0, btns.indexOf(document.activeElement));
+          const delta = event.key === "ArrowDown" ? 1 : -1;
+          btns[(cur + delta + btns.length) % btns.length]?.focus({ preventScroll: true });
+        } else if (event.key === "1" || event.key === "2") {
+          const target = btns[Number(event.key) - 1];
+          if (target) target.click();
+        }
+        return;
+      }
+
+      if ((event.code === "Space" || event.key === "Enter") && document.activeElement !== btnInstant) {
+        event.preventDefault();
+        primaryAction();
+      }
+    });
+
+    function tick(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      if (state === "REVEALING") {
+        revealed = Math.min(charSpans.length, revealed + 48 * dt);
+        paint();
+        if (revealed >= charSpans.length) {
+          state = "READY";
+          syncFooter();
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    syncInstantBtn();
+    mountNode(0);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

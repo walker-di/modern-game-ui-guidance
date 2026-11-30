@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Directional Subtitles & Closed Captions Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b101b;
+      --panel: #141c2e;
+      --border: #2c3f63;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --sub-size: 18px;
+      --sub-alpha: 0.88;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: linear-gradient(160deg, #1d2d44 0%, #0b101b 55%, #283655 100%);
+      color: var(--text);
+      min-height: 100dvh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    .controls-card {
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+      background: rgb(20 28 46 / 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .controls-card h1 { margin: 0 0 8px; font-size: 19px; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .btn, select {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1a2744;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    .options-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .subtitle-region {
+      max-width: 680px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .caption-line {
+      background: rgb(7 10 18 / var(--sub-alpha));
+      border: 1px solid rgb(255 255 255 / 0.16);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: var(--sub-size);
+      line-height: 1.4;
+      text-align: center;
+      max-width: 44ch;
+      box-shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+    }
+
+    .dir-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #1e293b;
+      border: 1px solid #facc15;
+      color: #fde047;
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-size: 0.8em;
+      font-weight: 800;
+      margin: 0 6px;
+    }
+  </style>
+</head>
+<body>
+  <header class="controls-card">
+    <h1>Directional Subtitles &amp; Closed Captions (XAG-104)</h1>
+    <div class="btn-row">
+      <button type="button" class="btn" data-trigger="dlg-mira">Dialogue: Mira</button>
+      <button type="button" class="btn" data-trigger="dlg-kestrel">Dialogue: Kestrel</button>
+      <button type="button" class="btn" data-trigger="sfx-left">◀ Footsteps Left</button>
+      <button type="button" class="btn" data-trigger="sfx-right">Turret Lock Right ▶</button>
+      <button type="button" class="btn" data-trigger="sfx-behind">▼ Explosion Behind</button>
+    </div>
+    <div class="options-row">
+      <label>Font Size
+        <select id="opt-size">
+          <option value="16px">16px (Standard)</option>
+          <option value="18px" selected>18px (Recommended)</option>
+          <option value="24px">24px (Large / 10ft)</option>
+        </select>
+      </label>
+      <label>Backdrop Opacity
+        <select id="opt-alpha">
+          <option value="0.65">65% Translucent</option>
+          <option value="0.88" selected>88% High Contrast</option>
+          <option value="1">100% Solid Black</option>
+        </select>
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;">
+        <input id="opt-dir" type="checkbox" checked style="width:18px;height:18px;" />
+        Show Directional Arrows
+      </label>
+    </div>
+  </header>
+
+  <div></div>
+
+  <section id="subtitle-region" class="subtitle-region" aria-live="polite" aria-label="Subtitles and Closed Captions"></section>
+
+  <script>
+    const region = document.getElementById("subtitle-region");
+    const optSize = document.getElementById("opt-size");
+    const optAlpha = document.getElementById("opt-alpha");
+    const optDir = document.getElementById("opt-dir");
+
+    let entries = [];
+
+    function render() {
+      region.innerHTML = entries.map((item) => {
+        if (item.kind === "dialogue") {
+          return `
+            <div class="caption-line">
+              <strong style="color:${item.color};">${item.speaker}:</strong>
+              <span>${item.text}</span>
+            </div>
+          `;
+        }
+        const dirHtml = optDir.checked
+          ? `<span class="dir-badge">${item.arrow} ${item.dirLabel}</span>`
+          : "";
+        return `
+          <div class="caption-line">
+            ${item.side === "left" ? dirHtml : ""}
+            <span>[${item.text}]</span>
+            ${item.side === "right" ? dirHtml : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function pushEntry(entry, ttlMs = 3600) {
+      entries.push({ ...entry, expiresAt: performance.now() + ttlMs });
+      if (entries.length > 3) entries.shift();
+      render();
+    }
+
+    document.querySelectorAll("[data-trigger]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const t = btn.dataset.trigger;
+        if (t === "dlg-mira") {
+          pushEntry({ kind: "dialogue", speaker: "Mira", color: "#38bdf8", text: "Hold the west bulkhead—shields are recharging." });
+        } else if (t === "dlg-kestrel") {
+          pushEntry({ kind: "dialogue", speaker: "Kestrel", color: "#facc15", text: "Copy! Rerouting auxiliary power now." });
+        } else if (t === "sfx-left") {
+          pushEntry({ kind: "sfx", text: "Heavy armored footsteps", arrow: "◀", dirLabel: "Left", side: "left" }, 2400);
+        } else if (t === "sfx-right") {
+          pushEntry({ kind: "sfx", text: "Sentry turret charging", arrow: "▶", dirLabel: "Right", side: "right" }, 2400);
+        } else if (t === "sfx-behind") {
+          pushEntry({ kind: "sfx", text: "Grenade detonation", arrow: "▼", dirLabel: "Behind", side: "right" }, 2400);
+        }
+      });
+    });
+
+    optSize.addEventListener("change", () => {
+      document.documentElement.style.setProperty("--sub-size", optSize.value);
+    });
+    optAlpha.addEventListener("change", () => {
+      document.documentElement.style.setProperty("--sub-alpha", optAlpha.value);
+    });
+    optDir.addEventListener("change", render);
+
+    setInterval(() => {
+      const now = performance.now();
+      const filtered = entries.filter((e) => e.expiresAt > now);
+      if (filtered.length !== entries.length) {
+        entries = filtered;
+        render();
+      }
+    }, 150);
+
+    // Seed an initial caption so preview is immediately legible
+    pushEntry({ kind: "dialogue", speaker: "Mira", color: "#38bdf8", text: "Subtitles cap at 2 lines with configurable scrim contrast." }, 6000);
+  </script>
+</body>
+</html>

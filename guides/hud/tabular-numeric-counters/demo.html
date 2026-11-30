@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Tabular Numeric Counters</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: "Inter", "SF Pro Text", system-ui, sans-serif;
+      background: #0b0f17;
+      color: #f8fafc;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .panel {
+      width: min(680px, 100%);
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 20px;
+      display: grid;
+      gap: 20px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      padding: 14px;
+      contain: layout style;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 0.85rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+    .bad-counter, .good-counter {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 2rem;
+      font-weight: 700;
+      background: #020617;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .bad-counter {
+      font-variant-numeric: proportional-nums;
+      color: #fca5a5;
+    }
+    .good-counter {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+      color: #86efac;
+      min-width: 9ch;
+      justify-content: flex-end;
+    }
+    .unit {
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div>
+      <h1 style="margin:0 0 6px;font-size:1.25rem;">Tabular Numeric Counters vs. Proportional Jitter</h1>
+      <p style="margin:0;color:#94a3b8;font-size:0.9rem;">Watch the adjacent <code>ms</code> label: proportional digits shake horizontally while <code>tabular-nums</code> stays rock-steady.</p>
+    </div>
+    <div class="row">
+      <section class="card">
+        <h2>Broken: Proportional Numerals</h2>
+        <div class="bad-counter">
+          <span id="bad-time">00:00.00</span>
+          <span class="unit">LAP</span>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Modern: Tabular + Reserved 9ch</h2>
+        <div class="good-counter">
+          <span id="good-time">00:00.00</span>
+          <span class="unit">LAP</span>
+        </div>
+      </section>
+    </div>
+    <div class="controls">
+      <button type="button" id="toggle-btn">Pause Timer</button>
+      <button type="button" id="reset-btn">Reset</button>
+    </div>
+  </main>
+  <script>
+    const badEl = document.getElementById("bad-time");
+    const goodEl = document.getElementById("good-time");
+    const toggleBtn = document.getElementById("toggle-btn");
+    const resetBtn = document.getElementById("reset-btn");
+
+    let running = true;
+    let elapsed = 0;
+    let lastTs = performance.now();
+    let prevText = "";
+
+    function formatTime(ms) {
+      const m = Math.floor(ms / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      const c = Math.floor((ms % 1000) / 10);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
+    }
+
+    function loop(now) {
+      const dt = now - lastTs;
+      lastTs = now;
+      if (running) {
+        elapsed += dt;
+        const text = formatTime(elapsed);
+        if (text !== prevText) {
+          badEl.textContent = text;
+          goodEl.textContent = text;
+          prevText = text;
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    toggleBtn.addEventListener("click", () => {
+      running = !running;
+      toggleBtn.textContent = running ? "Pause Timer" : "Resume Timer";
+    });
+    resetBtn.addEventListener("click", () => {
+      elapsed = 0;
+      prevText = "";
+    });
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

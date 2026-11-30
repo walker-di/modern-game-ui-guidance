@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hold-to-Toggle & Reduced Motion Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b101b;
+      --panel: #141c2e;
+      --border: #2c3f63;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --active: #4ade80;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: min(640px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .subcard {
+      background: #0d1424;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .btn, select {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1b2a47;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    .sprint-badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .sprint-badge[data-active="true"] {
+      border-color: var(--active);
+      color: var(--active);
+      background: rgb(74 222 128 / 0.1);
+    }
+
+    .progress-track {
+      height: 10px;
+      background: #080c14;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      width: 100%;
+      height: 100%;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    .motion-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #0d1424;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .orbit-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--accent);
+      will-change: transform;
+    }
+
+    [data-reduced-motion="true"] .btn {
+      transition: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Hold-to-Toggle &amp; Reduced Motion (XAG-106 / XAG-109)</h1>
+    <p>Switch Sprint &amp; Salvage between Hold and Toggle/Tap without auto-repeat flicker, and toggle Reduced Motion across CSS &amp; Canvas/JS loops.</p>
+
+    <div class="grid">
+      <section class="subcard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <strong>Sprint (Shift / Button)</strong>
+          <select id="sprint-mode" aria-label="Sprint input mode">
+            <option value="hold">Hold</option>
+            <option value="toggle" selected>Toggle</option>
+          </select>
+        </div>
+        <button id="btn-sprint" type="button" class="btn" aria-pressed="false">Hold or Tap Shift / Click</button>
+        <div>
+          <span id="sprint-badge" class="sprint-badge" data-active="false">SPRINT: OFF</span>
+        </div>
+      </section>
+
+      <section class="subcard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <strong>Salvage Action</strong>
+          <select id="salvage-mode" aria-label="Salvage input mode">
+            <option value="hold">Hold (1.0s)</option>
+            <option value="tap" selected>Single Tap (A11y)</option>
+          </select>
+        </div>
+        <button id="btn-salvage" type="button" class="btn">Trigger Salvage</button>
+        <div class="progress-track"><div id="salvage-fill" class="progress-fill"></div></div>
+        <div id="salvage-status" style="margin-top:6px;font-size:12px;color:#94a3b8;font-variant-numeric:tabular-nums;">Completed: 0</div>
+      </section>
+    </div>
+
+    <section class="motion-box">
+      <div>
+        <strong>Reduced Motion Sync (OS + Override)</strong>
+        <div id="motion-label" style="font-size:12px;color:#94a3b8;margin-top:4px;"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div id="orbit-dot" class="orbit-dot" aria-hidden="true"></div>
+        <select id="motion-select" aria-label="Motion preference">
+          <option value="auto">Auto (Follow OS)</option>
+          <option value="reduce">Force Reduced</option>
+          <option value="full">Force Full Motion</option>
+        </select>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const sprintMode = document.getElementById("sprint-mode");
+    const btnSprint = document.getElementById("btn-sprint");
+    const sprintBadge = document.getElementById("sprint-badge");
+
+    const salvageMode = document.getElementById("salvage-mode");
+    const btnSalvage = document.getElementById("btn-salvage");
+    const salvageFill = document.getElementById("salvage-fill");
+    const salvageStatus = document.getElementById("salvage-status");
+
+    const motionSelect = document.getElementById("motion-select");
+    const motionLabel = document.getElementById("motion-label");
+    const orbitDot = document.getElementById("orbit-dot");
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    let sprintPrevRaw = false;
+    let sprintToggled = false;
+    let sprintActive = false;
+
+    let holdingSalvage = false;
+    let salvageProgress = 0;
+    let salvageCount = 0;
+
+    function applySprint(rawPressed) {
+      const rising = rawPressed && !sprintPrevRaw;
+      sprintPrevRaw = rawPressed;
+      if (sprintMode.value === "toggle") {
+        if (rising) sprintToggled = !sprintToggled;
+        sprintActive = sprintToggled;
+      } else {
+        sprintActive = rawPressed;
+      }
+      btnSprint.setAttribute("aria-pressed", String(sprintActive));
+      sprintBadge.dataset.active = String(sprintActive);
+      sprintBadge.textContent = `SPRINT: ${sprintActive ? "ON" : "OFF"}`;
+    }
+
+    sprintMode.addEventListener("change", () => {
+      sprintToggled = false;
+      sprintPrevRaw = false;
+      applySprint(false);
+    });
+
+    btnSprint.addEventListener("pointerdown", () => applySprint(true));
+    window.addEventListener("pointerup", () => {
+      if (sprintMode.value === "hold") applySprint(false);
+      else sprintPrevRaw = false;
+      holdingSalvage = false;
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if ((e.key === "Shift") && !e.repeat) applySprint(true);
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "Shift") applySprint(false);
+    });
+
+    btnSalvage.addEventListener("pointerdown", () => {
+      if (salvageMode.value === "tap") {
+        salvageProgress = 1;
+        salvageCount += 1;
+        salvageFill.style.transform = "scaleX(1)";
+        salvageStatus.textContent = `Completed: ${salvageCount} (Single Tap)`;
+      } else {
+        holdingSalvage = true;
+      }
+    });
+
+    btnSalvage.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.code === "Space") && !e.repeat) {
+        if (salvageMode.value === "tap") {
+          salvageProgress = 1;
+          salvageCount += 1;
+          salvageFill.style.transform = "scaleX(1)";
+          salvageStatus.textContent = `Completed: ${salvageCount} (Single Tap)`;
+        } else {
+          holdingSalvage = true;
+        }
+      }
+    });
+
+    btnSalvage.addEventListener("keyup", () => { holdingSalvage = false; });
+
+    function isReducedMotion() {
+      if (motionSelect.value === "reduce") return true;
+      if (motionSelect.value === "full") return false;
+      return mq.matches;
+    }
+
+    function syncMotion() {
+      const reduced = isReducedMotion();
+      document.documentElement.dataset.reducedMotion = String(reduced);
+      motionLabel.textContent = `OS prefers-reduced-motion: ${mq.matches ? "reduce" : "no-preference"} • Effective: ${reduced ? "REDUCED (Static)" : "FULL"}`;
+      if (reduced) orbitDot.style.transform = "translate3d(0, 0, 0)";
+    }
+
+    motionSelect.addEventListener("change", syncMotion);
+    mq.addEventListener("change", syncMotion);
+    syncMotion();
+
+    let lastTs = performance.now();
+    let phase = 0;
+    function tick(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+
+      if (salvageMode.value === "hold") {
+        if (holdingSalvage) {
+          salvageProgress = Math.min(1, salvageProgress + dt);
+          if (salvageProgress >= 1) {
+            salvageCount += 1;
+            salvageProgress = 0;
+            holdingSalvage = false;
+            salvageStatus.textContent = `Completed: ${salvageCount} (1.0s Hold)`;
+          }
+        } else {
+          salvageProgress = Math.max(0, salvageProgress - dt * 2.5);
+        }
+        salvageFill.style.transform = `scaleX(${salvageProgress})`;
+      }
+
+      if (!isReducedMotion()) {
+        phase += dt * 4;
+        const x = Math.sin(phase) * 14;
+        orbitDot.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pause Menu State Isolation & Focus Trap Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b101b;
+      --surface: #131b2e;
+      --surface-border: #2a3958;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #f87171;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    .game-shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+    }
+
+    .gameplay-layer {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: radial-gradient(circle at 50% 45%, #16223b 0%, #090d16 80%);
+    }
+
+    .hud-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .hud-pill, .hud-btn {
+      pointer-events: auto;
+      background: rgb(15 23 42 / 0.85);
+      border: 1px solid var(--surface-border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-btn {
+      min-height: 44px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 90ms ease-out, border-color 90ms ease-out;
+    }
+
+    .hud-btn:hover { border-color: var(--accent); }
+    .hud-btn:active { transform: scale(0.97); }
+    .hud-btn:focus-visible, .menu-btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgb(5 8 15 / 0.72);
+      backdrop-filter: blur(6px);
+      padding: 20px;
+      transition: opacity 110ms ease-out;
+    }
+
+    .modal-backdrop[hidden] { display: none; }
+
+    .modal-card {
+      width: min(380px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 24px 64px rgb(0 0 0 / 0.55);
+    }
+
+    .modal-card h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+
+    .modal-card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .menu-list, .menu-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .menu-actions {
+      flex-direction: row;
+      justify-content: flex-end;
+    }
+
+    .menu-btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: #1c2842;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 90ms ease-out, background-color 90ms ease-out, border-color 90ms ease-out;
+    }
+
+    .menu-btn:hover {
+      background: #243354;
+      border-color: var(--accent);
+    }
+
+    .menu-btn--danger {
+      border-color: rgb(248 113 113 / 0.45);
+      color: #fecaca;
+    }
+
+    .status-bar {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      background: rgb(15 23 42 / 0.9);
+      border: 1px solid var(--surface-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .modal-backdrop, .menu-btn, .hud-btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <main id="gameplay-layer" class="gameplay-layer">
+      <canvas id="arena" aria-label="Live game simulation"></canvas>
+      <div class="hud-overlay">
+        <div class="hud-pill">
+          Sim Time: <strong id="sim-time">0.00s</strong> | Shots: <strong id="shot-count">0</strong>
+          <div style="font-size:12px;color:#94a3b8;margin-top:4px;">WASD/Arrows move • Space/Click fire • Esc Pause</div>
+        </div>
+        <button id="btn-pause" type="button" class="hud-btn">Pause (Esc)</button>
+      </div>
+    </main>
+
+    <section id="pause-dialog" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+      <div class="modal-card">
+        <h2 id="pause-title">Paused</h2>
+        <p>Background canvas &amp; HUD are marked <code>inert</code>. Focus is trapped inside this stack frame.</p>
+        <div class="menu-list" role="menu">
+          <button id="btn-resume" type="button" class="menu-btn">Resume Game</button>
+          <button id="btn-restart" type="button" class="menu-btn">Reset Shot Counter</button>
+          <button id="btn-quit" type="button" class="menu-btn menu-btn--danger">Quit to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="confirm-dialog" class="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+      <div class="modal-card">
+        <h2 id="confirm-title">Quit to Title?</h2>
+        <p>Pause menu is now <code>inert</code> underneath this alert dialog. Pressing Cancel restores focus to "Quit to Title".</p>
+        <div class="menu-actions">
+          <button id="btn-confirm-cancel" type="button" class="menu-btn">Cancel</button>
+          <button id="btn-confirm-yes" type="button" class="menu-btn menu-btn--danger">Confirm Quit</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="status-bar" class="status-bar" aria-live="polite">State: PLAYING | Stack Depth: 0</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("arena");
+    const ctx = canvas.getContext("2d");
+    const gameplayLayer = document.getElementById("gameplay-layer");
+    const pauseDialog = document.getElementById("pause-dialog");
+    const confirmDialog = document.getElementById("confirm-dialog");
+    const simTimeEl = document.getElementById("sim-time");
+    const shotCountEl = document.getElementById("shot-count");
+    const statusBar = document.getElementById("status-bar");
+
+    const btnPause = document.getElementById("btn-pause");
+    const btnResume = document.getElementById("btn-resume");
+    const btnRestart = document.getElementById("btn-restart");
+    const btnQuit = document.getElementById("btn-quit");
+    const btnConfirmCancel = document.getElementById("btn-confirm-cancel");
+    const btnConfirmYes = document.getElementById("btn-confirm-yes");
+
+    const stack = [];
+    const keys = new Set();
+    let resumeLock = false;
+    let simTime = 0;
+    let shots = 0;
+    let orb = { x: 0.5, y: 0.5, vx: 0.22, vy: 0.16 };
+    let pulses = [];
+    let lastTs = performance.now();
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function syncStack() {
+      const top = stack[stack.length - 1] ?? null;
+      gameplayLayer.inert = stack.length > 0;
+      pauseDialog.hidden = !stack.includes(pauseDialog);
+      pauseDialog.inert = top !== pauseDialog;
+      confirmDialog.hidden = !stack.includes(confirmDialog);
+      confirmDialog.inert = top !== confirmDialog;
+      statusBar.textContent = `State: ${stack.length > 0 ? "PAUSED" : "PLAYING"} | Stack Depth: ${stack.length}`;
+    }
+
+    function pushModal(dialog, focusTarget) {
+      const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      stack.push({ dialog, returnFocus: prev });
+      syncStack();
+      focusTarget.focus({ preventScroll: true });
+    }
+
+    function popModal() {
+      const entry = stack.pop();
+      if (!entry) return;
+      syncStack();
+      (entry.returnFocus ?? btnPause).focus({ preventScroll: true });
+      if (stack.length === 0) {
+        resumeLock = true;
+      }
+    }
+
+    function syncStack() {
+      const topEntry = stack[stack.length - 1] ?? null;
+      const topDialog = topEntry ? topEntry.dialog : null;
+      gameplayLayer.inert = stack.length > 0;
+      pauseDialog.hidden = !stack.some((e) => e.dialog === pauseDialog);
+      pauseDialog.inert = topDialog !== pauseDialog;
+      confirmDialog.hidden = !stack.some((e) => e.dialog === confirmDialog);
+      confirmDialog.inert = topDialog !== confirmDialog;
+      statusBar.textContent = `State: ${stack.length > 0 ? "PAUSED" : "PLAYING"} | Stack Depth: ${stack.length} | Top: ${topDialog ? topDialog.id : "gameplay"}`;
+    }
+
+    btnPause.addEventListener("click", () => pushModal(pauseDialog, btnResume));
+    btnResume.addEventListener("click", () => popModal());
+    btnRestart.addEventListener("click", () => {
+      shots = 0;
+      simTime = 0;
+      shotCountEl.textContent = "0";
+      simTimeEl.textContent = "0.00s";
+      popModal();
+    });
+    btnQuit.addEventListener("click", () => pushModal(confirmDialog, btnConfirmCancel));
+    btnConfirmCancel.addEventListener("click", () => popModal());
+    btnConfirmYes.addEventListener("click", () => {
+      shots = 0;
+      simTime = 0;
+      stack.length = 0;
+      syncStack();
+      btnPause.focus({ preventScroll: true });
+    });
+
+    canvas.addEventListener("pointerdown", () => {
+      if (stack.length > 0 || resumeLock) return;
+      shots += 1;
+      shotCountEl.textContent = String(shots);
+      pulses.push({ x: orb.x * window.innerWidth, y: orb.y * window.innerHeight, r: 8, alpha: 1 });
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (stack.length === 0) pushModal(pauseDialog, btnResume);
+        else popModal();
+        return;
+      }
+
+      const topEntry = stack[stack.length - 1];
+      if (topEntry) {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          const btns = Array.from(topEntry.dialog.querySelectorAll("button:not(:disabled)"));
+          const idx = Math.max(0, btns.indexOf(document.activeElement));
+          const dir = (event.key === "ArrowDown" || event.key === "ArrowRight") ? 1 : -1;
+          btns[(idx + dir + btns.length) % btns.length].focus({ preventScroll: true });
+        }
+        return;
+      }
+
+      if (!resumeLock && event.code === "Space" && !event.repeat) {
+        event.preventDefault();
+        shots += 1;
+        shotCountEl.textContent = String(shots);
+        pulses.push({ x: orb.x * window.innerWidth, y: orb.y * window.innerHeight, r: 8, alpha: 1 });
+      }
+      keys.add(event.code);
+    });
+
+    window.addEventListener("keyup", (event) => {
+      keys.delete(event.code);
+      if (keys.size === 0) resumeLock = false;
+    });
+
+    function frame(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+
+      if (stack.length === 0) {
+        simTime += dt;
+        simTimeEl.textContent = `${simTime.toFixed(2)}s`;
+
+        if (!resumeLock) {
+          if (keys.has("KeyW") || keys.has("ArrowUp")) orb.vy -= 0.7 * dt;
+          if (keys.has("KeyS") || keys.has("ArrowDown")) orb.vy += 0.7 * dt;
+          if (keys.has("KeyA") || keys.has("ArrowLeft")) orb.vx -= 0.7 * dt;
+          if (keys.has("KeyD") || keys.has("ArrowRight")) orb.vx += 0.7 * dt;
+        }
+
+        orb.x += orb.vx * dt;
+        orb.y += orb.vy * dt;
+        if (orb.x < 0.08 || orb.x > 0.92) orb.vx *= -1;
+        if (orb.y < 0.14 || orb.y > 0.88) orb.vy *= -1;
+        orb.x = Math.min(0.92, Math.max(0.08, orb.x));
+        orb.y = Math.min(0.88, Math.max(0.14, orb.y));
+        orb.vx *= 0.995;
+        orb.vy *= 0.995;
+
+        pulses = pulses.filter((p) => p.alpha > 0.02);
+        for (const p of pulses) {
+          p.r += 180 * dt;
+          p.alpha -= 2.1 * dt;
+        }
+      }
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      for (const p of pulses) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${p.alpha})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(orb.x * w, orb.y * h, 18, 0, Math.PI * 2);
+      ctx.fillStyle = stack.length > 0 ? "#64748b" : "#38bdf8";
+      ctx.fill();
+
+      requestAnimationFrame(frame);
+    }
+
+    syncStack();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

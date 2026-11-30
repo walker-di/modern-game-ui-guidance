@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UI Scale & High Contrast Mode Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --hud-scale: 1;
+      --bg: #132238;
+      --panel-bg: rgb(15 23 42 / 0.88);
+      --panel-border: #334155;
+      --border-w: 1px;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --accent: #38bdf8;
+      --focus-ring: #38bdf8;
+    }
+
+    [data-high-contrast="true"] {
+      --panel-bg: #000000;
+      --panel-border: #ffffff;
+      --border-w: 2px;
+      --text-primary: #ffffff;
+      --text-secondary: #fde047;
+      --accent: #facc15;
+      --focus-ring: #facc15;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at 65% 40%, #2b4c7e 0%, #0b101b 75%);
+      color: var(--text-primary);
+      min-height: 100dvh;
+      position: relative;
+      padding: 20px;
+    }
+
+    .hud-top-left {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      max-width: calc(100vw - 32px);
+      background: var(--panel-bg);
+      border: var(--border-w) solid var(--panel-border);
+      border-radius: calc(12px * var(--hud-scale));
+      padding: calc(12px * var(--hud-scale)) calc(16px * var(--hud-scale));
+      font-size: calc(15px * var(--hud-scale));
+    }
+
+    .hud-bottom-right {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      right: max(16px, env(safe-area-inset-right));
+      max-width: calc(100vw - 32px);
+      background: var(--panel-bg);
+      border: var(--border-w) solid var(--panel-border);
+      border-radius: calc(12px * var(--hud-scale));
+      padding: calc(12px * var(--hud-scale)) calc(16px * var(--hud-scale));
+      font-size: calc(14px * var(--hud-scale));
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .control-panel {
+      width: min(480px, 100%);
+      margin: 120px auto 0;
+      background: var(--panel-bg);
+      border: var(--border-w) solid var(--panel-border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .control-panel h1 { margin: 0 0 8px; font-size: 19px; }
+    .control-panel p { margin: 0 0 16px; font-size: 13px; color: var(--text-secondary); }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .btn {
+      min-height: calc(44px * var(--hud-scale));
+      padding: calc(8px * var(--hud-scale)) calc(14px * var(--hud-scale));
+      border-radius: 10px;
+      border: var(--border-w) solid var(--panel-border);
+      background: #1d2c4d;
+      color: var(--text-primary);
+      font-size: calc(14px * var(--hud-scale));
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:focus-visible, input:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <aside class="hud-top-left" aria-label="Player Vitals">
+    <div style="font-weight:800;">HP 185 / 200</div>
+    <div style="color:var(--text-secondary);font-size:0.86em;">Corner HUD grows inward from safe-area</div>
+  </aside>
+
+  <main class="control-panel">
+    <h1>UI Scale &amp; High Contrast (XAG-101 / XAG-102)</h1>
+    <p>Notice how corner anchors grow inward via CSS custom properties—text stays razor sharp and never clips off-screen.</p>
+
+    <div class="row">
+      <label for="scale-range">HUD Scale (<strong id="scale-readout" style="font-variant-numeric:tabular-nums;">1.00x</strong>)</label>
+      <input id="scale-range" type="range" min="0.85" max="1.45" step="0.05" value="1" />
+    </div>
+
+    <div class="row">
+      <label for="hc-toggle">High Contrast Theme (XAG-102)</label>
+      <input id="hc-toggle" type="checkbox" style="width:22px;height:22px;" />
+    </div>
+
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button id="btn-test-focus" type="button" class="btn">Scaled Action Button</button>
+      <button id="btn-reset" type="button" class="btn">Reset 1.00x</button>
+    </div>
+  </main>
+
+  <aside class="hud-bottom-right" aria-label="Ammo">
+    <div style="font-weight:800;">AMMO 24 / 120</div>
+    <div style="color:var(--text-secondary);font-size:0.86em;">Pulse Rifle • Ready</div>
+  </aside>
+
+  <script>
+    const scaleRange = document.getElementById("scale-range");
+    const scaleReadout = document.getElementById("scale-readout");
+    const hcToggle = document.getElementById("hc-toggle");
+
+    function apply() {
+      const val = Number(scaleRange.value);
+      document.documentElement.style.setProperty("--hud-scale", String(val));
+      scaleReadout.textContent = `${val.toFixed(2)}x`;
+      document.documentElement.dataset.highContrast = String(hcToggle.checked);
+    }
+
+    scaleRange.addEventListener("input", apply);
+    hcToggle.addEventListener("change", apply);
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      scaleRange.value = "1";
+      hcToggle.checked = false;
+      apply();
+    });
+
+    if (window.matchMedia("(prefers-contrast: more)").matches) {
+      hcToggle.checked = true;
+    }
+    apply();
+  </script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Multi-Touch Virtual Joystick & Buttons</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; background: #090e1a; color: #f8fafc; user-select: none; -webkit-user-select: none; }
+    #arena { display: block; width: 100%; height: 100dvh; touch-action: none; }
+    .touch-hud {
+      position: fixed; inset: 0; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    }
+    .stick-zone { position: relative; width: 220px; height: 220px; pointer-events: auto; touch-action: none; }
+    .stick-base {
+      position: absolute; left: 24px; bottom: 20px; width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.65); border: 2px solid rgba(255, 255, 255, 0.35);
+      display: grid; place-items: center;
+    }
+    .stick-knob { width: 50px; height: 50px; border-radius: 50%; background: #f8fafc; will-change: transform; }
+    .actions { display: flex; gap: 14px; align-items: flex-end; pointer-events: none; }
+    .tbtn {
+      pointer-events: auto; touch-action: none; min-width: 60px; min-height: 60px;
+      border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.45);
+      background: rgba(14, 165, 233, 0.85); color: #f8fafc; font-weight: 700; cursor: pointer;
+    }
+    .tbtn[data-pressed="true"] { transform: scale(0.92); background: #38bdf8; }
+    .readout {
+      position: fixed; top: 14px; left: 14px; padding: 8px 12px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.88); font-size: 0.85rem; font-variant-numeric: tabular-nums; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="arena"></canvas>
+  <div class="readout" id="readout">Stick: (0.00, 0.00) | Action: idle</div>
+  <div class="touch-hud">
+    <div class="stick-zone" id="zone">
+      <div class="stick-base" id="base"><div class="stick-knob" id="knob"></div></div>
+    </div>
+    <div class="actions" id="actions">
+      <button type="button" class="tbtn" data-act="dash">Dash</button>
+      <button type="button" class="tbtn" data-act="jump" style="min-width:74px;min-height:74px;">Jump</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById("arena");
+    const ctx = canvas.getContext("2d");
+    const zone = document.getElementById("zone");
+    const base = document.getElementById("base");
+    const knob = document.getElementById("knob");
+    const actions = document.getElementById("actions");
+    const readout = document.getElementById("readout");
+
+    const player = { x: 200, y: 200, vx: 0, vy: 0, pulse: 0 };
+    let stickPtr = null, ox = 0, oy = 0, lastAct = "idle";
+    const maxR = 48, dz = 0.15;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      player.x = canvas.clientWidth / 2;
+      player.y = canvas.clientHeight / 2;
+    }
+    new ResizeObserver(resize).observe(canvas);
+
+    function setStick(dx, dy) {
+      const d = Math.hypot(dx, dy);
+      const clamped = Math.min(maxR, d);
+      const ang = Math.atan2(dy, dx);
+      knob.style.transform = `translate3d(${(Math.cos(ang) * clamped).toFixed(1)}px, ${(Math.sin(ang) * clamped).toFixed(1)}px, 0)`;
+      const norm = clamped / maxR;
+      if (norm < dz) {
+        player.vx = 0; player.vy = 0;
+      } else {
+        const s = (norm - dz) / (1 - dz);
+        player.vx = Math.cos(ang) * s;
+        player.vy = Math.sin(ang) * s;
+      }
+      readout.textContent = `Stick: (${player.vx.toFixed(2)}, ${player.vy.toFixed(2)}) | Action: ${lastAct}`;
+    }
+
+    function resetStick(e) {
+      if (e.pointerId !== stickPtr) return;
+      stickPtr = null;
+      knob.style.transform = "translate3d(0, 0, 0)";
+      player.vx = 0; player.vy = 0;
+      readout.textContent = `Stick: (0.00, 0.00) | Action: ${lastAct}`;
+    }
+
+    zone.addEventListener("pointerdown", (e) => {
+      if (stickPtr !== null) return;
+      stickPtr = e.pointerId;
+      zone.setPointerCapture?.(e.pointerId);
+      const r = base.getBoundingClientRect();
+      ox = r.left + r.width / 2; oy = r.top + r.height / 2;
+      setStick(e.clientX - ox, e.clientY - oy);
+    });
+    zone.addEventListener("pointermove", (e) => { if (e.pointerId === stickPtr) setStick(e.clientX - ox, e.clientY - oy); });
+    zone.addEventListener("pointerup", resetStick);
+    zone.addEventListener("pointercancel", resetStick);
+
+    const activeBtns = new Map();
+    actions.addEventListener("pointerdown", (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      b.setPointerCapture?.(e.pointerId);
+      b.dataset.pressed = "true";
+      activeBtns.set(e.pointerId, b);
+      lastAct = b.dataset.act;
+      player.pulse = 1;
+      readout.textContent = `Stick: (${player.vx.toFixed(2)}, ${player.vy.toFixed(2)}) | Action: ${lastAct}`;
+    });
+    function releaseBtn(e) {
+      const b = activeBtns.get(e.pointerId);
+      if (!b) return;
+      activeBtns.delete(e.pointerId);
+      b.dataset.pressed = "false";
+    }
+    actions.addEventListener("pointerup", releaseBtn);
+    actions.addEventListener("pointercancel", releaseBtn);
+
+    function frame() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      player.x = Math.max(24, Math.min(w - 24, player.x + player.vx * 4.5));
+      player.y = Math.max(24, Math.min(h - 24, player.y + player.vy * 4.5));
+      player.pulse = Math.max(0, player.pulse - 0.04);
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, 18 + player.pulse * 10, 0, Math.PI * 2);
+      ctx.fill();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

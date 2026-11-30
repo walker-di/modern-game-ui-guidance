@@ -1,0 +1,13 @@
+name = "modern-game-ui-guidance"
+version = "0.1.0"
+description = "Allow read-only offline Game UI guidance queries and legacy anti-pattern scans without elevating write permissions."
+
+[[rules]]
+command = "modern-game-ui-guidance"
+args_allow = ["search", "list", "retrieve", "legacy-scan", "audit", "--help", "-h", "--version", "-v"]
+effect = "allow"
+
+[[rules]]
+command = "node"
+args_prefix = ["skills/modern-game-ui-guidance/modern-game-ui.mjs"]
+effect = "allow"

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Non-Blocking Loading & Title Flow Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d17;
+      --panel: #121a2d;
+      --border: #2a3c5f;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #4ade80;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 30%, #172544 0%, var(--bg) 75%);
+      color: var(--text);
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .stage-card {
+      width: min(560px, 100%);
+      background: rgb(18 26 45 / 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+    p { margin: 0 0 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+    .btn {
+      min-height: 46px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1b2a4a;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 90ms ease-out, border-color 90ms ease-out;
+    }
+
+    .btn--primary {
+      background: #0284c7;
+      border-color: var(--accent);
+    }
+
+    .btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin: 12px 0;
+    }
+
+    .progress-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+      transform-origin: left center;
+      transform: scaleX(0);
+      will-change: transform;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 16px;
+    }
+
+    .tip-box {
+      padding: 12px;
+      border-radius: 10px;
+      background: #0d1527;
+      border: 1px solid #223152;
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+
+    .hidden { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage-card">
+    <div id="device-badge" class="badge">Input: Waiting for gesture</div>
+
+    <section id="screen-title">
+      <h1>STARLIGHT DRIFT</h1>
+      <p>Press any key, click, tap, or press Gamepad A to unlock AudioContext and latch your active input profile.</p>
+      <button id="btn-title-start" type="button" class="btn btn--primary">Press Any Input to Start</button>
+    </section>
+
+    <section id="screen-menu" class="hidden">
+      <h1>Main Menu</h1>
+      <p>Device latched cleanly. Launch an asynchronous, time-sliced preload pipeline without freezing the UI.</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button id="btn-deploy" type="button" class="btn btn--primary">Deploy Mission</button>
+        <button id="btn-back-title" type="button" class="btn">Back to Title</button>
+      </div>
+    </section>
+
+    <section id="screen-loading" class="hidden" aria-live="polite">
+      <h1>Deploying Sector 04</h1>
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="stage-label">Initializing...</span>
+        <span id="percent-label">0%</span>
+      </div>
+      <div id="tip-text" class="tip-box">Tip: Progress bar animates via compositor transform: scaleX() while assets yield each frame.</div>
+      <button id="btn-next-tip" type="button" class="btn">Next Tip (Non-blocking!)</button>
+    </section>
+
+    <section id="screen-ready" class="hidden">
+      <h1 style="color:var(--ok);">Gameplay Active</h1>
+      <p>All 4 preload stages completed smoothly without blocking button interactions or animations.</p>
+      <button id="btn-restart-flow" type="button" class="btn btn--primary">Return to Title</button>
+    </section>
+  </main>
+
+  <script>
+    const tips = [
+      "Tip: Progress bar animates via compositor transform: scaleX() while assets yield each frame.",
+      "Tip: AudioContext unlocks during the Press Any Input gesture—never silently on page load.",
+      "Tip: Yielding between decode steps lets players cycle tips at a steady 60fps."
+    ];
+    let tipIndex = 0;
+    let screenState = "title";
+    let audioUnlocked = false;
+
+    const deviceBadge = document.getElementById("device-badge");
+    const screens = {
+      title: document.getElementById("screen-title"),
+      menu: document.getElementById("screen-menu"),
+      loading: document.getElementById("screen-loading"),
+      ready: document.getElementById("screen-ready")
+    };
+    const progressBar = document.getElementById("progress-bar");
+    const progressFill = document.getElementById("progress-fill");
+    const stageLabel = document.getElementById("stage-label");
+    const percentLabel = document.getElementById("percent-label");
+    const tipText = document.getElementById("tip-text");
+
+    function showScreen(name, focusSelector) {
+      screenState = name;
+      for (const [key, el] of Object.entries(screens)) {
+        el.classList.toggle("hidden", key !== name);
+      }
+      if (focusSelector) {
+        document.querySelector(focusSelector)?.focus({ preventScroll: true });
+      }
+    }
+
+    function latchDevice(deviceName) {
+      if (!audioUnlocked && (window.AudioContext || window.webkitAudioContext)) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new Ctx();
+        ctx.resume().catch(() => {});
+        audioUnlocked = true;
+      }
+      deviceBadge.textContent = `Input: ${deviceName} • Audio ${audioUnlocked ? "Unlocked" : "Pending"}`;
+      showScreen("menu", "#btn-deploy");
+    }
+
+    document.getElementById("btn-title-start").addEventListener("pointerdown", (e) => {
+      latchDevice(e.pointerType === "touch" ? "Touch" : "Mouse & Keyboard");
+    });
+
+    document.getElementById("btn-title-start").addEventListener("click", (e) => {
+      if (e.detail === 0) latchDevice("Keyboard");
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (screenState === "title" && !["Shift", "Control", "Alt", "Meta"].includes(e.key)) {
+        e.preventDefault();
+        latchDevice("Keyboard");
+      }
+    });
+
+    document.getElementById("btn-back-title").addEventListener("click", () => {
+      deviceBadge.textContent = "Input: Waiting for gesture";
+      showScreen("title", "#btn-title-start");
+    });
+
+    document.getElementById("btn-next-tip").addEventListener("click", () => {
+      tipIndex = (tipIndex + 1) % tips.length;
+      tipText.textContent = tips[tipIndex];
+    });
+
+    async function runChunkedStage(label, steps, baseWeight, totalWeight, doneWeight) {
+      for (let i = 1; i <= steps; i++) {
+        await new Promise((r) => setTimeout(r, 45));
+        const ratio = (doneWeight + baseWeight * (i / steps)) / totalWeight;
+        const pct = Math.round(ratio * 100);
+        progressFill.style.transform = `scaleX(${ratio})`;
+        progressBar.setAttribute("aria-valuenow", String(pct));
+        stageLabel.textContent = label;
+        percentLabel.textContent = `${pct}%`;
+      }
+    }
+
+    document.getElementById("btn-deploy").addEventListener("click", async () => {
+      showScreen("loading", "#btn-next-tip");
+      const stages = [
+        { label: "Streaming sector geometry...", weight: 30, steps: 10 },
+        { label: "Decoding Foley & SFX banks...", weight: 25, steps: 8 },
+        { label: "Compiling GPU particle shaders...", weight: 25, steps: 8 },
+        { label: "Warming object pools...", weight: 20, steps: 6 }
+      ];
+      const total = stages.reduce((s, x) => s + x.weight, 0);
+      let done = 0;
+      for (const st of stages) {
+        await runChunkedStage(st.label, st.steps, st.weight, total, done);
+        done += st.weight;
+      }
+      showScreen("ready", "#btn-restart-flow");
+    });
+
+    document.getElementById("btn-restart-flow").addEventListener("click", () => {
+      progressFill.style.transform = "scaleX(0)";
+      showScreen("title", "#btn-title-start");
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Directional Subtitles — Unguided Baseline</title>
+    <style>
+      body {
+        margin: 0;
+        height: 100vh;
+        background: linear-gradient(135deg, #bae6fd 0%, #fde68a 100%);
+        font-family: sans-serif;
+      }
+      .subtitle-dock {
+        position: fixed;
+        bottom: 12px;
+        left: 0;
+        right: 0;
+        text-align: center;
+      }
+      .subtitle-plate {
+        display: inline-block;
+        background: rgba(255, 255, 255, 0.15);
+        color: #f1f5f9;
+        font-size: 12px;
+        padding: 4px 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="btn-right-sfx" type="button">Trigger Right Explosion</button>
+    <div id="subtitle-dock" class="subtitle-dock">
+      <div id="subtitle-plate" class="subtitle-plate">
+        <span id="subtitle-line">Watch the flank—turret tracking north!</span>
+      </div>
+    </div>
+    <script>
+      document.getElementById("btn-right-sfx").addEventListener("click", () => {
+        document.getElementById("subtitle-line").textContent = "Breach charge detonated!";
+      });
+    </script>
+  </body>
+</html>

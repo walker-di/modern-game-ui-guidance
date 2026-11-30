@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-view-profile="desktop">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: 10-Foot TV, Handheld & Desktop Typography</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --text-hud-min: 14px;
+      --text-body-min: 16px;
+      --text-sub-min: 20px;
+      --text-scale: 1;
+    }
+    [data-view-profile="handheld"] {
+      --text-hud-min: 15px;
+      --text-body-min: 17px;
+      --text-sub-min: 22px;
+    }
+    [data-view-profile="tv-10ft"] {
+      --text-hud-min: 22px;
+      --text-body-min: 26px;
+      --text-sub-min: 34px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; font-family: system-ui, sans-serif; background: linear-gradient(135deg, #0b0f17, #1e293b); color: #f8fafc; display: grid; place-items: center; padding: 24px; }
+    .panel { width: min(760px, 100%); display: grid; gap: 18px; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button { min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); background: #1e293b; color: #f8fafc; font-weight: 600; cursor: pointer; }
+    button[aria-pressed="true"] { background: #0284c7; border-color: #38bdf8; }
+    .scrim { background: rgba(10, 15, 28, 0.88); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px; padding: 16px; }
+    .hud-text { font-size: calc(var(--text-hud-min) * var(--text-scale)); font-weight: 700; color: #facc15; margin-bottom: 8px; }
+    .body-text { font-size: calc(var(--text-body-min) * var(--text-scale)); font-weight: 500; line-height: 1.45; max-width: 60ch; margin: 0; }
+    .sub-text { font-size: calc(var(--text-sub-min) * var(--text-scale)); font-weight: 600; line-height: 1.35; max-width: 46ch; background: rgba(2, 6, 23, 0.9); padding: 10px 16px; border-radius: 8px; justify-self: center; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div class="controls">
+      <button type="button" data-prof="desktop" aria-pressed="true">Desktop</button>
+      <button type="button" data-prof="handheld" aria-pressed="false">Handheld (7")</button>
+      <button type="button" data-prof="tv-10ft" aria-pressed="false">TV (10-ft)</button>
+      <label style="margin-left:auto;font-size:0.85rem;">Scale: <input type="range" id="scale" min="0.85" max="1.5" step="0.05" value="1" /></label>
+    </div>
+    <article class="scrim">
+      <div class="hud-text">MISSION BRIEFING • 60ch MAX MEASURE</div>
+      <p class="body-text">Infiltrate the geothermal relay before the coolant pressure drops below threshold. Scrim-backed plates preserve > 14:1 contrast across bright terrain.</p>
+    </article>
+    <div class="sub-text">[Vanguard]: Keep moving—backup generators are coming online now.</div>
+  </main>
+  <script>
+    const btns = [...document.querySelectorAll("[data-prof]")];
+    const scaleInput = document.getElementById("scale");
+    btns.forEach((b) => {
+      b.addEventListener("click", () => {
+        document.documentElement.dataset.viewProfile = b.dataset.prof;
+        btns.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+      });
+    });
+    scaleInput.addEventListener("input", () => {
+      document.documentElement.style.setProperty("--text-scale", scaleInput.value);
+    });
+  </script>
+</body>
+</html>

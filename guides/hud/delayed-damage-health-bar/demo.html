@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Delayed-Damage Health Bar</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: system-ui, sans-serif;
+      background: #0b0f17;
+      color: #f8fafc;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .panel {
+      width: min(520px, 100%);
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+    }
+    .health-bar { contain: layout style; }
+    .health-bar__track {
+      position: relative;
+      height: 20px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .health-bar__trail, .health-bar__fill {
+      position: absolute;
+      inset: 0;
+      transform-origin: left center;
+      will-change: transform;
+    }
+    .health-bar__trail { background: #fbbf24; }
+    .health-bar__fill { background: #22c55e; }
+    .health-bar[data-critical="true"] .health-bar__fill { background: #ef4444; }
+    .health-bar[data-critical="true"] .health-bar__track { border-color: #ef4444; }
+    .health-bar__meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .health-bar__value {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <h1 style="margin:0;font-size:1.2rem;">Composited Delayed-Damage Health Bar</h1>
+    <div class="health-bar" id="health-bar" role="progressbar" aria-label="Player Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+      <div class="health-bar__track">
+        <div class="health-bar__trail" id="hp-trail"></div>
+        <div class="health-bar__fill" id="hp-fill"></div>
+      </div>
+      <div class="health-bar__meta">
+        <span id="hp-state">OK</span>
+        <span class="health-bar__value" id="hp-numeric">100 / 100</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="hit-light">-12 Light Hit</button>
+      <button type="button" id="hit-heavy">-35 Heavy Hit</button>
+      <button type="button" id="heal-btn">+25 Heal</button>
+      <button type="button" id="reset-btn">Reset 100</button>
+    </div>
+  </main>
+  <script>
+    const root = document.getElementById("health-bar");
+    const fillEl = document.getElementById("hp-fill");
+    const trailEl = document.getElementById("hp-trail");
+    const numericEl = document.getElementById("hp-numeric");
+    const stateEl = document.getElementById("hp-state");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const maxHp = 100;
+    let hp = 100;
+    let trailHp = 100;
+    let holdUntil = 0;
+    let lastFill = -1;
+    let lastTrail = -1;
+    let lastTs = performance.now();
+
+    function applyDamage(amt) {
+      const next = Math.max(0, hp - amt);
+      if (next < hp) holdUntil = performance.now() + 240;
+      hp = next;
+    }
+
+    function heal(amt) {
+      hp = Math.min(maxHp, hp + amt);
+      if (trailHp < hp) trailHp = hp;
+    }
+
+    document.getElementById("hit-light").addEventListener("click", () => applyDamage(12));
+    document.getElementById("hit-heavy").addEventListener("click", () => applyDamage(35));
+    document.getElementById("heal-btn").addEventListener("click", () => heal(25));
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      hp = 100;
+      trailHp = 100;
+    });
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (reduced.matches) {
+        trailHp = hp;
+      } else if (trailHp > hp && now >= holdUntil) {
+        trailHp = Math.max(hp, trailHp - maxHp * 0.55 * dt);
+      }
+
+      const fRatio = hp / maxHp;
+      const tRatio = trailHp / maxHp;
+      if (Math.abs(fRatio - lastFill) > 0.0005) {
+        fillEl.style.transform = `scaleX(${fRatio.toFixed(4)})`;
+        lastFill = fRatio;
+        const hpInt = Math.ceil(hp);
+        numericEl.textContent = `${hpInt} / ${maxHp}`;
+        root.setAttribute("aria-valuenow", String(hpInt));
+        const critical = hpInt > 0 && fRatio <= 0.25;
+        root.dataset.critical = String(critical);
+        stateEl.textContent = hpInt === 0 ? "DOWN" : critical ? "LOW HP" : "OK";
+      }
+      if (Math.abs(tRatio - lastTrail) > 0.0005) {
+        trailEl.style.transform = `scaleX(${tRatio.toFixed(4)})`;
+        lastTrail = tRatio;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

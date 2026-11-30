@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Radial Weapon Wheel — Unguided Baseline</title>
+    <style>
+      body {
+        margin: 0;
+        height: 100vh;
+        background: #090d16;
+        color: #f8fafc;
+        font-family: sans-serif;
+      }
+      .hud-bar {
+        display: flex;
+        justify-content: space-between;
+        padding: 16px;
+      }
+      .wheel-backdrop {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+      .wheel-backdrop[aria-hidden="true"] { display: none; }
+      #radial-wheel {
+        width: 300px;
+        height: 300px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .wheel-slice {
+        background: #1e293b;
+        color: #fff;
+        border: 1px solid #334155;
+        transition: all 350ms ease;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hud-bar">
+      <div>Equipped: <strong id="equipped-weapon">Katana</strong></div>
+      <button id="toggle-wheel-btn" type="button">Open Wheel</button>
+    </div>
+    <div id="wheel-backdrop" class="wheel-backdrop" aria-hidden="true">
+      <div id="radial-wheel">
+        <button class="wheel-slice" type="button">Katana</button>
+        <button class="wheel-slice" type="button">Pulse Rifle</button>
+        <button class="wheel-slice" type="button">Railgun</button>
+        <button class="wheel-slice" type="button">Arc Whip</button>
+      </div>
+    </div>
+    <script>
+      const backdrop = document.getElementById("wheel-backdrop");
+      document.getElementById("toggle-wheel-btn").addEventListener("click", () => {
+        backdrop.setAttribute("aria-hidden", "false");
+      });
+      document.querySelectorAll(".wheel-slice").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("equipped-weapon").textContent = btn.textContent;
+          backdrop.setAttribute("aria-hidden", "true");
+        });
+      });
+    </script>
+  </body>
+</html>

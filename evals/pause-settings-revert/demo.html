@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pause & Settings Revert — Modern Guided</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        background: #0a0f1c;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+      }
+      #game-stage {
+        height: 100%;
+        padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right));
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .top-hud {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .tick-counter {
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        color: #38bdf8;
+      }
+      button, select {
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        border-radius: 8px;
+        padding: 9px 14px;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background 100ms ease-out;
+      }
+      button:focus-visible, select:focus-visible {
+        outline: 3px solid #facc15;
+        outline-offset: 2px;
+      }
+      .pause-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(2, 6, 23, 0.72);
+        display: grid;
+        place-items: center;
+      }
+      .pause-backdrop[hidden] {
+        display: none;
+      }
+      .pause-modal {
+        width: min(440px, 92vw);
+        background: #111827;
+        border: 1px solid #475569;
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .revert-banner {
+        background: #1e1b4b;
+        border: 1px solid #818cf8;
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .revert-banner[hidden] { display: none; }
+      .revert-countdown {
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        color: #facc15;
+      }
+      .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+      @media (prefers-reduced-motion: reduce) {
+        button, select { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="game-stage">
+      <div class="top-hud">
+        <div>Sim Tick: <span id="sim-tick" class="tick-counter">0</span> | Preset: <strong id="active-preset">1080p</strong></div>
+        <div style="display:flex;gap:8px;">
+          <button id="bg-action-btn" type="button">Background Action</button>
+          <button id="pause-btn" type="button">Pause (Esc)</button>
+        </div>
+      </div>
+      <div style="color:#94a3b8;font-size:13px;">Simulation pauses cleanly when Pause Menu opens.</div>
+    </main>
+
+    <div id="pause-backdrop" class="pause-backdrop" hidden>
+      <div id="pause-modal" class="pause-modal" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+        <h2 id="pause-heading" style="margin:0;font-size:18px;">Paused — Display Settings</h2>
+        <label class="row">
+          <span>Render Resolution</span>
+          <select id="resolution-select">
+            <option value="720p">720p Handheld</option>
+            <option value="1080p" selected>1080p Native</option>
+            <option value="1440p">1440p Sharp</option>
+            <option value="4k">2160p 4K</option>
+          </select>
+        </label>
+        <div id="revert-banner" class="revert-banner" hidden>
+          <div>Keep new resolution? Reverting in <span id="revert-countdown" class="revert-countdown">10</span>s</div>
+          <div class="row">
+            <button id="keep-settings-btn" type="button">Keep Changes</button>
+            <button id="revert-settings-btn" type="button">Revert</button>
+          </div>
+        </div>
+        <div class="row">
+          <button id="resume-btn" type="button">Resume Game</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const stage = document.getElementById("game-stage");
+      const tickEl = document.getElementById("sim-tick");
+      const activePresetEl = document.getElementById("active-preset");
+      const pauseBtn = document.getElementById("pause-btn");
+      const backdrop = document.getElementById("pause-backdrop");
+      const modal = document.getElementById("pause-modal");
+      const resSelect = document.getElementById("resolution-select");
+      const revertBanner = document.getElementById("revert-banner");
+      const countdownEl = document.getElementById("revert-countdown");
+      const keepBtn = document.getElementById("keep-settings-btn");
+      const revertBtn = document.getElementById("revert-settings-btn");
+      const resumeBtn = document.getElementById("resume-btn");
+
+      let paused = false;
+      let ticks = 0;
+      let committedRes = "1080p";
+      let revertTimer = null;
+      let secondsLeft = 10;
+      let lastTrigger = null;
+
+      setInterval(() => {
+        if (!paused) {
+          ticks++;
+          tickEl.textContent = String(ticks);
+        }
+      }, 35);
+
+      function getFocusables() {
+        return Array.from(
+          modal.querySelectorAll("button:not([hidden]), select:not([hidden])")
+        ).filter((el) => el.offsetParent !== null);
+      }
+
+      function trapFocus(e) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closePause();
+          return;
+        }
+        if (e.key !== "Tab") return;
+        const focusables = getFocusables();
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+
+      function openPause() {
+        paused = true;
+        lastTrigger = document.activeElement;
+        stage.inert = true;
+        backdrop.hidden = false;
+        resSelect.focus();
+      }
+
+      function closePause() {
+        paused = false;
+        backdrop.hidden = true;
+        stage.inert = false;
+        if (lastTrigger && typeof lastTrigger.focus === "function") {
+          lastTrigger.focus();
+        } else {
+          pauseBtn.focus();
+        }
+      }
+
+      function revertChange() {
+        clearInterval(revertTimer);
+        revertTimer = null;
+        resSelect.value = committedRes;
+        activePresetEl.textContent = committedRes;
+        revertBanner.hidden = true;
+      }
+
+      function confirmChange() {
+        clearInterval(revertTimer);
+        revertTimer = null;
+        committedRes = resSelect.value;
+        activePresetEl.textContent = committedRes;
+        revertBanner.hidden = true;
+      }
+
+      resSelect.addEventListener("change", () => {
+        activePresetEl.textContent = resSelect.value;
+        clearInterval(revertTimer);
+        secondsLeft = 10;
+        countdownEl.textContent = String(secondsLeft);
+        revertBanner.hidden = false;
+        revertTimer = setInterval(() => {
+          secondsLeft--;
+          countdownEl.textContent = String(secondsLeft);
+          if (secondsLeft <= 0) {
+            revertChange();
+          }
+        }, 1000);
+      });
+
+      keepBtn.addEventListener("click", confirmChange);
+      revertBtn.addEventListener("click", revertChange);
+      pauseBtn.addEventListener("click", openPause);
+      resumeBtn.addEventListener("click", closePause);
+      modal.addEventListener("keydown", trapFocus);
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !paused) openPause();
+      });
+    </script>
+  </body>
+</html>

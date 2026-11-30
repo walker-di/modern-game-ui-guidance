@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Split-Screen & Aspect Ratio Container Query HUD</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100dvh; font-family: system-ui, sans-serif; background: #020617; color: #f8fafc; display: grid; grid-template-rows: auto 1fr; }
+    .toolbar { display: flex; gap: 8px; padding: 10px 14px; background: #0f172a; border-bottom: 1px solid rgba(255, 255, 255, 0.14); flex-wrap: wrap; }
+    button { min-height: 38px; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.25); background: #1e293b; color: #f8fafc; font-weight: 600; cursor: pointer; }
+    button[aria-pressed="true"] { background: #0284c7; border-color: #38bdf8; }
+    .split-stage { display: grid; gap: 3px; background: #334155; min-height: 0; }
+    .split-stage[data-mode="1p"] { grid-template: 1fr / 1fr; }
+    .split-stage[data-mode="2p-v"] { grid-template: 1fr / 1fr 1fr; }
+    .split-stage[data-mode="2p-h"] { grid-template: 1fr 1fr / 1fr; }
+    .split-stage[data-mode="4p"] { grid-template: 1fr 1fr / 1fr 1fr; }
+    .pane {
+      position: relative;
+      overflow: hidden;
+      container-type: size;
+      container-name: hudpane;
+      background: radial-gradient(circle at center, #1e293b 0%, #090e1a 80%);
+    }
+    .pane-hud {
+      position: absolute; inset: 0;
+      padding: clamp(8px, 2.5cqmin, 18px);
+      display: flex; flex-direction: column; justify-content: space-between;
+      pointer-events: none;
+    }
+    .pane-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .pane-bottom { display: flex; justify-content: center; }
+    .pill {
+      padding: clamp(4px, 1.4cqmin, 10px) clamp(8px, 2cqmin, 14px);
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: clamp(12px, 2.8cqmin, 18px);
+      font-variant-numeric: tabular-nums;
+    }
+    @container hudpane (aspect-ratio > 2.2) or (max-height: 360px) {
+      .pane-bottom { justify-content: flex-end; }
+    }
+    @container hudpane (max-width: 440px) {
+      .pane-top { flex-direction: column; align-items: stretch; }
+      .ammo { align-self: flex-end; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button type="button" data-mode="1p">1P Full</button>
+    <button type="button" data-mode="2p-v" aria-pressed="true">2P Vertical</button>
+    <button type="button" data-mode="2p-h">2P Horizontal</button>
+    <button type="button" data-mode="4p">4P Quad</button>
+  </div>
+  <main class="split-stage" id="stage" data-mode="2p-v"></main>
+  <script>
+    const stage = document.getElementById("stage");
+    const btns = [...document.querySelectorAll("[data-mode]")];
+    function render(mode) {
+      stage.dataset.mode = mode;
+      const count = mode === "1p" ? 1 : mode === "4p" ? 4 : 2;
+      stage.innerHTML = "";
+      for (let i = 1; i <= count; i++) {
+        const pane = document.createElement("section");
+        pane.className = "pane";
+        pane.innerHTML = `
+          <div class="pane-hud">
+            <div class="pane-top">
+              <div class="pill">P${i} • 100 HP</div>
+              <div class="pill ammo">30 / 90</div>
+            </div>
+            <div class="pane-bottom"><div class="pill">[1] [2] [3]</div></div>
+          </div>`;
+        stage.appendChild(pane);
+      }
+      btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    }
+    btns.forEach((b) => b.addEventListener("click", () => render(b.dataset.mode)));
+    render("2p-v");
+  </script>
+</body>
+</html>

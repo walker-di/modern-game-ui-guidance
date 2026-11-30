@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Keybind Remapper — Modern Guided</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        background: #0b1020;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+        display: grid;
+        place-items: center;
+      }
+      .remapper-card {
+        width: min(560px, 94vw);
+        background: #111827;
+        border: 1px solid #334155;
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .bind-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 12px;
+        background: #0f172a;
+        border: 1px solid #1e293b;
+        border-radius: 10px;
+      }
+      button {
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 90ms ease-out, border-color 90ms ease-out;
+      }
+      button:focus-visible {
+        outline: 3px solid #facc15;
+        outline-offset: 2px;
+      }
+      button[data-listening="true"] {
+        border-color: #facc15;
+        background: #422006;
+        color: #fef08a;
+      }
+      .conflict-banner {
+        background: #450a0a;
+        border: 1px solid #f87171;
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .conflict-banner[hidden] { display: none; }
+      .prompt-preview {
+        background: #0f172a;
+        border: 1px solid #38bdf8;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 14px;
+      }
+      .kbd-chip {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: #334155;
+        color: #facc15;
+        font-weight: 700;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="remapper-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h1 style="margin:0;font-size:18px;">Controls & Keybindings</h1>
+        <button id="reset-defaults-btn" type="button">Reset Defaults</button>
+      </div>
+      <div id="bind-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div id="conflict-banner" class="conflict-banner" hidden role="alert">
+        <div id="conflict-msg">Key conflict detected.</div>
+        <div style="display:flex;gap:8px;">
+          <button id="confirm-swap-btn" type="button">Swap Bindings</button>
+          <button id="cancel-swap-btn" type="button">Keep Existing</button>
+        </div>
+      </div>
+      <div id="live-prompt" class="prompt-preview"></div>
+      <div id="status-live" aria-live="polite" style="font-size:12px;color:#94a3b8;">Select an action to rebind. Esc cancels capture.</div>
+    </main>
+    <script>
+      const DEFAULTS = {
+        jump: "Space",
+        dash: "Shift",
+        interact: "E",
+        parry: "Q",
+      };
+      const LABELS = {
+        jump: "Jump",
+        dash: "Dash",
+        interact: "Interact",
+        parry: "Parry",
+      };
+
+      let bindings = { ...DEFAULTS };
+      let listeningAction = null;
+      let pendingConflict = null;
+
+      const listEl = document.getElementById("bind-list");
+      const conflictBanner = document.getElementById("conflict-banner");
+      const conflictMsg = document.getElementById("conflict-msg");
+      const confirmSwapBtn = document.getElementById("confirm-swap-btn");
+      const cancelSwapBtn = document.getElementById("cancel-swap-btn");
+      const livePromptEl = document.getElementById("live-prompt");
+      const statusLive = document.getElementById("status-live");
+      const resetBtn = document.getElementById("reset-defaults-btn");
+
+      function formatKey(e) {
+        if (e.key === " ") return "Space";
+        if (e.key.length === 1) return e.key.toUpperCase();
+        return e.key;
+      }
+
+      function getInputGlyph(action) {
+        return `[${bindings[action]}]`;
+      }
+
+      function render() {
+        listEl.innerHTML = "";
+        Object.keys(LABELS).forEach((action) => {
+          const row = document.createElement("div");
+          row.className = "bind-row";
+          const label = document.createElement("span");
+          label.textContent = LABELS[action];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.id = `bind-${action}`;
+          btn.dataset.listening = listeningAction === action ? "true" : "false";
+          btn.textContent = listeningAction === action ? "Listening..." : bindings[action];
+          btn.addEventListener("click", () => {
+            listeningAction = action;
+            pendingConflict = null;
+            conflictBanner.hidden = true;
+            statusLive.textContent = `Listening for new key for ${LABELS[action]}. Press Esc to cancel.`;
+            render();
+          });
+          row.append(label, btn);
+          listEl.appendChild(row);
+        });
+        livePromptEl.innerHTML = `HUD Preview: <span class="kbd-chip">${getInputGlyph("jump")}</span> Jump &nbsp; <span class="kbd-chip">${getInputGlyph("interact")}</span> Interact`;
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (!listeningAction) return;
+        e.preventDefault();
+        if (e.key === "Escape") {
+          statusLive.textContent = `Cancelled rebinding ${LABELS[listeningAction]}.`;
+          listeningAction = null;
+          render();
+          return;
+        }
+        const nextKey = formatKey(e);
+        const owner = Object.keys(bindings).find(
+          (act) => act !== listeningAction && bindings[act] === nextKey
+        );
+        if (owner) {
+          pendingConflict = { targetAction: listeningAction, conflictAction: owner, nextKey };
+          conflictMsg.textContent = `${nextKey} is already bound to ${LABELS[owner]}. Swap with ${LABELS[listeningAction]}?`;
+          conflictBanner.hidden = false;
+          listeningAction = null;
+          render();
+          return;
+        }
+        bindings[listeningAction] = nextKey;
+        statusLive.textContent = `Bound ${LABELS[listeningAction]} to ${nextKey}.`;
+        listeningAction = null;
+        render();
+      });
+
+      confirmSwapBtn.addEventListener("click", () => {
+        if (!pendingConflict) return;
+        const { targetAction, conflictAction, nextKey } = pendingConflict;
+        const oldTargetKey = bindings[targetAction];
+        bindings[targetAction] = nextKey;
+        bindings[conflictAction] = oldTargetKey;
+        pendingConflict = null;
+        conflictBanner.hidden = true;
+        statusLive.textContent = `Swapped ${LABELS[targetAction]} and ${LABELS[conflictAction]}.`;
+        render();
+      });
+
+      cancelSwapBtn.addEventListener("click", () => {
+        pendingConflict = null;
+        conflictBanner.hidden = true;
+        statusLive.textContent = "Kept existing bindings.";
+      });
+
+      resetBtn.addEventListener("click", () => {
+        bindings = { ...DEFAULTS };
+        listeningAction = null;
+        pendingConflict = null;
+        conflictBanner.hidden = true;
+        statusLive.textContent = "Restored default bindings.";
+        render();
+      });
+
+      window.__getBindings = () => ({ ...bindings });
+      render();
+    </script>
+  </body>
+</html>

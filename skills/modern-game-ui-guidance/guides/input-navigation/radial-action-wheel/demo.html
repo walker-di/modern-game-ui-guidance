@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Radial Weapon & Action Wheel</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; font-family: system-ui, sans-serif; background: #0b0f17; color: #f8fafc; display: grid; place-items: center; padding: 24px; user-select: none; }
+    .wrap { display: grid; gap: 14px; justify-items: center; }
+    .wheel-shell { position: relative; width: 320px; height: 320px; touch-action: none; }
+    .wheel-slice { fill: rgba(15, 23, 42, 0.92); stroke: rgba(148, 163, 184, 0.35); stroke-width: 2; }
+    .wheel-slice[data-active="true"] { fill: rgba(56, 189, 248, 0.35); stroke: #38bdf8; stroke-width: 3; }
+    .wheel-text { fill: #f8fafc; font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .wheel-center {
+      position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+      width: 98px; height: 98px; border-radius: 50%; background: #020617;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      display: grid; place-items: center; text-align: center; padding: 8px; font-size: 0.82rem; pointer-events: none;
+    }
+    .status { font-size: 0.9rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1 style="margin:0;font-size:1.2rem;">6-Slice Radial Wheel (Deadzone + Keys 1-6 + Stick Latch)</h1>
+    <div class="wheel-shell" id="shell">
+      <svg id="svg" viewBox="-160 -160 320 320" width="320" height="320" role="menu" aria-label="Weapon Wheel"></svg>
+      <div class="wheel-center"><strong id="center-label">Center Deadzone</strong></div>
+    </div>
+    <div class="status" id="equipped">Equipped: Sword</div>
+  </main>
+  <script>
+    const items = ["Sword", "Bow", "Shield", "Potion", "Grapple", "Torch"];
+    const svg = document.getElementById("svg");
+    const shell = document.getElementById("shell");
+    const centerLabel = document.getElementById("center-label");
+    const equippedEl = document.getElementById("equipped");
+
+    const innerR = 52, outerR = 148, step = (Math.PI * 2) / items.length, start = -Math.PI / 2 - step / 2;
+    const slices = items.map((label, i) => {
+      const a0 = start + i * step, a1 = a0 + step;
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", `M ${Math.cos(a0)*outerR} ${Math.sin(a0)*outerR} A ${outerR} ${outerR} 0 0 1 ${Math.cos(a1)*outerR} ${Math.sin(a1)*outerR} L ${Math.cos(a1)*innerR} ${Math.sin(a1)*innerR} A ${innerR} ${innerR} 0 0 0 ${Math.cos(a0)*innerR} ${Math.sin(a0)*innerR} Z`);
+      p.classList.add("wheel-slice");
+      svg.appendChild(p);
+
+      const mid = a0 + step / 2;
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t.setAttribute("x", (Math.cos(mid) * 100).toFixed(1));
+      t.setAttribute("y", (Math.sin(mid) * 100).toFixed(1));
+      t.classList.add("wheel-text");
+      t.textContent = `${i + 1}. ${label}`;
+      svg.appendChild(t);
+      return p;
+    });
+
+    let active = -1;
+    function setActive(idx) {
+      active = idx;
+      slices.forEach((s, i) => (s.dataset.active = String(i === idx)));
+      centerLabel.textContent = idx >= 0 ? items[idx] : "Center Deadzone";
+    }
+
+    function updateFromPointer(e) {
+      const rect = shell.getBoundingClientRect();
+      const dx = e.clientX - (rect.left + rect.width / 2);
+      const dy = e.clientY - (rect.top + rect.height / 2);
+      if (Math.hypot(dx, dy) < innerR) {
+        setActive(-1);
+        return;
+      }
+      let ang = Math.atan2(dy, dx) - start;
+      ang = ((ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      setActive(Math.floor(ang / step) % items.length);
+    }
+
+    shell.addEventListener("pointermove", updateFromPointer);
+    shell.addEventListener("pointerdown", (e) => {
+      updateFromPointer(e);
+      if (active >= 0) equippedEl.textContent = `Equipped: ${items[active]}`;
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const n = Number(e.key);
+      if (n >= 1 && n <= items.length) {
+        setActive(n - 1);
+        equippedEl.textContent = `Equipped: ${items[active]}`;
+      } else if (e.key === "ArrowRight") {
+        setActive((active + 1) % items.length);
+      } else if (e.key === "ArrowLeft") {
+        setActive((active - 1 + items.length) % items.length);
+      } else if (e.key === "Enter" && active >= 0) {
+        equippedEl.textContent = `Equipped: ${items[active]}`;
+      }
+    });
+  </script>
+</body>
+</html>

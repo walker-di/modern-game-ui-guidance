@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+*.log
+.mguirc
+playwright-report/
+test-results/
+evals/.tmp/
+.env
+.env.*

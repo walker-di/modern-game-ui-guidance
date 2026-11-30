@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Minimap & Radar Layering</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: system-ui, sans-serif;
+      background: #0b0f17;
+      color: #f8fafc;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .panel {
+      display: grid;
+      gap: 14px;
+      justify-items: center;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    canvas { width: 220px; height: 220px; border-radius: 50%; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    button {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <h1 style="margin:0;font-size:1.15rem;">3-Layer Cached Minimap (Shape-Coded Blips)</h1>
+    <canvas id="radar"></canvas>
+    <div class="controls">
+      <button type="button" id="mode-btn" aria-pressed="false">Mode: Rotating (Player-Up)</button>
+    </div>
+    <small style="color:#94a3b8;">Terrain cached once offscreen • Diamond=Enemy • Square=Objective • Circle=Ally</small>
+  </main>
+  <script>
+    const canvas = document.getElementById("radar");
+    const modeBtn = document.getElementById("mode-btn");
+    const size = 220;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    const ctx = canvas.getContext("2d");
+
+    const terrain = document.createElement("canvas");
+    terrain.width = 400;
+    terrain.height = 400;
+    const tCtx = terrain.getContext("2d");
+    tCtx.fillStyle = "#0f172a";
+    tCtx.fillRect(0, 0, 400, 400);
+    tCtx.strokeStyle = "rgba(148,163,184,0.2)";
+    for (let i = 0; i <= 400; i += 40) {
+      tCtx.beginPath(); tCtx.moveTo(i, 0); tCtx.lineTo(i, 400); tCtx.stroke();
+      tCtx.beginPath(); tCtx.moveTo(0, i); tCtx.lineTo(400, i); tCtx.stroke();
+    }
+    tCtx.fillStyle = "#334155";
+    tCtx.fillRect(110, 90, 45, 110);
+    tCtx.fillRect(230, 140, 80, 40);
+    tCtx.fillRect(160, 260, 110, 35);
+
+    const entities = [
+      { kind: "enemy", x: 255, y: 120 },
+      { kind: "enemy", x: 145, y: 245 },
+      { kind: "objective", x: 290, y: 270 },
+      { kind: "ally", x: 160, y: 155 },
+    ];
+
+    let northUp = false;
+    modeBtn.addEventListener("click", () => {
+      northUp = !northUp;
+      modeBtn.setAttribute("aria-pressed", String(northUp));
+      modeBtn.textContent = northUp ? "Mode: North-Up" : "Mode: Rotating (Player-Up)";
+    });
+
+    function drawBlip(kind, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.strokeStyle = "#020617";
+      ctx.lineWidth = 1.5;
+      if (kind === "enemy") {
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(0, -6); ctx.lineTo(6, 0); ctx.lineTo(0, 6); ctx.lineTo(-6, 0);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (kind === "objective") {
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-5, -5, 10, 10); ctx.strokeRect(-5, -5, 10, 10);
+      } else {
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    let t = 0;
+    function frame() {
+      t += 0.015;
+      const player = { x: 200 + Math.cos(t) * 28, y: 200 + Math.sin(t) * 28, angle: t + Math.PI / 2 };
+      const r = size / 2;
+      const mapRot = northUp ? 0 : -player.angle - Math.PI / 2;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(r, r, r - 3, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = "#090e1a"; ctx.fillRect(0, 0, size, size);
+
+      ctx.save();
+      ctx.translate(r, r);
+      ctx.rotate(mapRot);
+      ctx.drawImage(terrain, -player.x, -player.y);
+      ctx.restore();
+
+      const cos = Math.cos(mapRot);
+      const sin = Math.sin(mapRot);
+      for (const e of entities) {
+        const dx = e.x - player.x;
+        const dy = e.y - player.y;
+        let bx = dx * cos - dy * sin;
+        let by = dx * sin + dy * cos;
+        const d = Math.hypot(bx, by);
+        if (d > r - 14) { bx = (bx / d) * (r - 14); by = (by / d) * (r - 14); }
+        drawBlip(e.kind, r + bx, r + by);
+      }
+
+      ctx.save();
+      ctx.translate(r, r);
+      ctx.rotate(northUp ? player.angle + Math.PI / 2 : 0);
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 52, -Math.PI / 2 - 0.45, -Math.PI / 2 + 0.45); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 6); ctx.lineTo(0, 3); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.restore();
+
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(r, r, r - 2, 0, Math.PI * 2); ctx.stroke();
+
+      const nAngle = -Math.PI / 2 + mapRot;
+      const nx = r + Math.cos(nAngle) * (r - 13);
+      const ny = r + Math.sin(nAngle) * (r - 13);
+      ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(nx, ny, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#facc15"; ctx.font = "700 10px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("N", nx, ny + 0.5);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: HiDPI Canvas HUD Rendering</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; font-family: system-ui, sans-serif; background: #0b0f17; color: #f8fafc; display: grid; place-items: center; padding: 24px; }
+    .wrap { width: min(720px, 100%); display: grid; gap: 16px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card { background: #111827; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px; padding: 14px; }
+    canvas { display: block; width: 100%; height: 200px; background: #020617; border-radius: 6px; }
+    .meta { margin-top: 8px; font-size: 0.8rem; color: #94a3b8; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1 style="margin:0;font-size:1.25rem;">HiDPI Canvas vs. Unscaled Default Backing Store</h1>
+    <div class="grid">
+      <section class="card">
+        <h2 style="margin:0 0 8px;font-size:0.9rem;color:#fca5a5;">Broken: Default 300×150 Backing Store</h2>
+        <canvas id="bad-canvas"></canvas>
+        <div class="meta" id="bad-meta"></div>
+      </section>
+      <section class="card">
+        <h2 style="margin:0 0 8px;font-size:0.9rem;color:#86efac;">Modern: ResizeObserver + DPR Scaling</h2>
+        <canvas id="good-canvas"></canvas>
+        <div class="meta" id="good-meta"></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const bad = document.getElementById("bad-canvas");
+    const good = document.getElementById("good-canvas");
+    const badMeta = document.getElementById("bad-meta");
+    const goodMeta = document.getElementById("good-meta");
+
+    function drawReticle(ctx, w, h, dpr) {
+      ctx.clearRect(0, 0, w, h);
+      const snap = (v) => Math.round(v * dpr) / dpr;
+      const offset = 0.5 / dpr;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 1;
+      for (let x = 20; x < w; x += 20) {
+        ctx.beginPath();
+        ctx.moveTo(snap(x) + offset, 0);
+        ctx.lineTo(snap(x) + offset, h);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TARGET LOCK 014m", w / 2, h / 2 + 64);
+    }
+
+    function renderBad() {
+      const ctx = bad.getContext("2d");
+      drawReticle(ctx, bad.width, bad.height, 1);
+      badMeta.textContent = `Backing: ${bad.width}×${bad.height} (CSS: ${bad.clientWidth}×${bad.clientHeight})`;
+    }
+
+    function renderGood(w, h) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      good.width = Math.round(w * dpr);
+      good.height = Math.round(h * dpr);
+      const ctx = good.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawReticle(ctx, w, h, dpr);
+      goodMeta.textContent = `Backing: ${good.width}×${good.height} @ ${dpr}x DPR`;
+    }
+
+    new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect;
+      if (r) {
+        renderBad();
+        renderGood(r.width, r.height);
+      }
+    }).observe(good);
+  </script>
+</body>
+</html>

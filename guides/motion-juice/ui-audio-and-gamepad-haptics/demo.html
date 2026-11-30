@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Procedural UI Audio & Gamepad Haptics Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b101b;
+      --panel: #141c2e;
+      --border: #2c3f63;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: min(560px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+    .cue-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      min-height: 48px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1b2a47;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 65ms ease-out, border-color 65ms ease-out;
+    }
+
+    .btn:hover { border-color: var(--accent); }
+    .btn:active { transform: scale(0.96); }
+    .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    .sliders {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: #0d1424;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+
+    .slider-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .log-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #090e18;
+      border: 1px solid #202e4b;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Procedural UI Audio &amp; Haptics Bus</h1>
+    <p>Synthesizes pitch-jittered Web Audio cues with a 35ms anti-buzz gate and optional Gamepad <code>dual-rumble</code> pulses.</p>
+
+    <div class="cue-grid">
+      <button type="button" class="btn" data-cue="focus">Focus Tick</button>
+      <button type="button" class="btn" data-cue="confirm">Confirm Chime</button>
+      <button type="button" class="btn" data-cue="cancel">Cancel Back</button>
+      <button type="button" class="btn" data-cue="error">Error / Blocked</button>
+    </div>
+
+    <div class="sliders">
+      <label class="slider-row">
+        <span>UI SFX Volume (<span id="vol-val">70%</span>)</span>
+        <input id="vol-range" type="range" min="0" max="100" value="70" />
+      </label>
+      <label class="slider-row">
+        <span>Haptics Intensity (<span id="hap-val">100%</span>)</span>
+        <input id="hap-range" type="range" min="0" max="100" value="100" />
+      </label>
+    </div>
+
+    <div id="log-box" class="log-box">Ready. Click any cue (or connect a gamepad) to unlock AudioContext.</div>
+  </main>
+
+  <script>
+    const logBox = document.getElementById("log-box");
+    const volRange = document.getElementById("vol-range");
+    const hapRange = document.getElementById("hap-range");
+    const volVal = document.getElementById("vol-val");
+    const hapVal = document.getElementById("hap-val");
+
+    let audioCtx = null;
+    let masterGain = null;
+    let audioVolume = 0.7;
+    let hapticScale = 1.0;
+    const lastCueTime = new Map();
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        audioCtx = new Ctx();
+        const comp = audioCtx.createDynamicsCompressor();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = audioVolume;
+        masterGain.connect(comp);
+        comp.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playCue(type) {
+      const ctx = ensureAudio();
+      const now = performance.now();
+      if (now - (lastCueTime.get(type) ?? 0) < 35) return;
+      lastCueTime.set(type, now);
+
+      if (ctx && audioVolume > 0) {
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        const jitter = 1 + (Math.random() - 0.5) * 0.06;
+
+        if (type === "focus") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(520 * jitter, t);
+          osc.frequency.exponentialRampToValueAtTime(680 * jitter, t + 0.035);
+          env.gain.setValueAtTime(0.12, t);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+          osc.stop(t + 0.05);
+        } else if (type === "confirm") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(440, t);
+          osc.frequency.exponentialRampToValueAtTime(880, t + 0.07);
+          env.gain.setValueAtTime(0.18, t);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+          osc.stop(t + 0.095);
+        } else if (type === "error") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(210, t);
+          osc.frequency.exponentialRampToValueAtTime(135, t + 0.11);
+          env.gain.setValueAtTime(0.13, t);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.stop(t + 0.13);
+        } else {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(340, t);
+          osc.frequency.exponentialRampToValueAtTime(230, t + 0.06);
+          env.gain.setValueAtTime(0.14, t);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+          osc.stop(t + 0.075);
+        }
+
+        osc.connect(env);
+        env.connect(masterGain);
+        osc.start(t);
+      }
+
+      let rumbleMsg = "No gamepad actuator";
+      if (hapticScale > 0 && navigator.getGamepads) {
+        const gps = Array.from(navigator.getGamepads()).filter(Boolean);
+        for (const gp of gps) {
+          if (gp.vibrationActuator?.playEffect) {
+            const strong = type === "error" ? 0.55 : type === "confirm" ? 0.35 : 0.12;
+            const weak = type === "focus" ? 0.25 : 0.45;
+            gp.vibrationActuator.playEffect("dual-rumble", {
+              startDelay: 0,
+              duration: type === "focus" ? 22 : 55,
+              strongMagnitude: strong * hapticScale,
+              weakMagnitude: weak * hapticScale
+            }).catch(() => {});
+            rumbleMsg = `Gamepad rumble (${Math.round(hapticScale * 100)}%)`;
+          }
+        }
+      } else if (hapticScale === 0) {
+        rumbleMsg = "Haptics muted (0%)";
+      }
+
+      logBox.textContent = `Played "${type}" • Vol: ${Math.round(audioVolume * 100)}% • ${rumbleMsg}`;
+    }
+
+    document.querySelectorAll("[data-cue]").forEach((btn) => {
+      btn.addEventListener("focus", () => playCue("focus"));
+      btn.addEventListener("click", () => playCue(btn.dataset.cue));
+    });
+
+    volRange.addEventListener("input", () => {
+      audioVolume = Number(volRange.value) / 100;
+      volVal.textContent = `${volRange.value}%`;
+      if (masterGain && audioCtx) masterGain.gain.setValueAtTime(audioVolume, audioCtx.currentTime);
+    });
+
+    hapRange.addEventListener("input", () => {
+      hapticScale = Number(hapRange.value) / 100;
+      hapVal.textContent = `${hapRange.value}%`;
+    });
+  </script>
+</body>
+</html>

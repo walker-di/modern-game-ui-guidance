@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "modern-game-ui-guidance",
+  "version": "0.1.0",
+  "description": "Offline-first Game UI architecture guidance, hybrid BM25 + int8 vector RAG CLI, legacy anti-pattern scanner, and XAG accessibility patterns for web and engine-agnostic games.",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/walker-di/modern-game-ui-guidance",
+  "homepage": "https://github.com/walker-di/modern-game-ui-guidance",
+  "author": {
+    "name": "Walker Di",
+    "url": "https://github.com/walker-di"
+  },
+  "keywords": [
+    "game-ui",
+    "hud",
+    "gamepad",
+    "accessibility",
+    "xag",
+    "canvas",
+    "webgl"
+  ],
+  "skills": [
+    "skills/modern-game-ui-guidance"
+  ],
+  "bin": {
+    "modern-game-ui-guidance": "skills/modern-game-ui-guidance/modern-game-ui.mjs"
+  }
+}

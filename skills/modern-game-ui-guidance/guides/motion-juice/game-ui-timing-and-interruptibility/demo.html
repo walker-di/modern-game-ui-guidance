@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Game UI Timing & Interruptibility Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b101b;
+      --panel: #141c2e;
+      --border: #2c3f63;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #fbbf24;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .demo-shell {
+      width: min(760px, 100%);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 700px) {
+      .demo-shell { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      overflow: hidden;
+    }
+
+    .card h2 { margin: 0 0 6px; font-size: 17px; }
+    .card p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+
+    .tab-track {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #0d1424;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 14px;
+    }
+
+    .tab-indicator {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: calc((100% - 8px) / 4);
+      height: calc(100% - 8px);
+      background: #0369a1;
+      border-radius: 7px;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .tab-btn {
+      position: relative;
+      z-index: 1;
+      min-height: 40px;
+      background: transparent;
+      border: 0;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .tab-btn:focus-visible, .btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1d2b48;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 65ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn:active { transform: scale(0.96); }
+
+    .drawer-stage {
+      position: relative;
+      height: 150px;
+      background: #0d1424;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 12px;
+      padding: 12px;
+    }
+
+    .drawer {
+      position: absolute;
+      inset: 8px;
+      background: #1b2a47;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px;
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      transition:
+        transform 115ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 95ms ease-out;
+      will-change: transform, opacity;
+    }
+
+    .drawer[data-open="false"] {
+      transform: translate3d(40px, 0, 0);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer--slow {
+      border-color: var(--warn);
+      transition:
+        transform 480ms ease-in-out,
+        opacity 480ms ease-in-out;
+    }
+
+    .readout {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn, .drawer, .drawer--slow { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="demo-shell">
+    <section class="card">
+      <h2>Snappy Game UI (<= 115ms)</h2>
+      <p>Spam tabs or ArrowLeft/Right—logical selection updates on frame 0 and the exponential spring indicator reverses cleanly mid-flight.</p>
+
+      <div class="tab-track" role="tablist" aria-label="Game tabs">
+        <div id="tab-indicator" class="tab-indicator"></div>
+        <button class="tab-btn" role="tab" aria-selected="true" data-idx="0">Gear</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-idx="1">Skills</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-idx="2">Map</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-idx="3">Quests</button>
+      </div>
+
+      <button id="btn-fast-toggle" type="button" class="btn">Toggle Snappy Drawer (115ms)</button>
+      <div class="drawer-stage">
+        <span style="font-size:12px;color:#64748b;">Underlying stage</span>
+        <div id="fast-drawer" class="drawer" data-open="false">
+          <strong>Snappy Drawer</strong>
+          <p style="margin:6px 0 0;font-size:13px;">Interrupt me mid-flight! Reverses cleanly from current frame.</p>
+        </div>
+      </div>
+      <div id="fast-readout" class="readout">Active Tab: Gear (index 0) • Clicks accepted: 0</div>
+    </section>
+
+    <section class="card">
+      <h2>Legacy SaaS Anti-Pattern (480ms)</h2>
+      <p>Contrast how sluggish a typical 480ms ease-in-out web transition + animation-lock feels when rapidly toggling.</p>
+
+      <div style="height:50px;display:flex;align-items:center;font-size:13px;color:#fca5a5;">
+        Input locked while animating: <strong id="lock-state" style="margin-left:6px;">Unlocked</strong>
+      </div>
+
+      <button id="btn-slow-toggle" type="button" class="btn">Toggle Locked Drawer (480ms)</button>
+      <div class="drawer-stage">
+        <span style="font-size:12px;color:#64748b;">Underlying stage</span>
+        <div id="slow-drawer" class="drawer drawer--slow" data-open="false">
+          <strong>Locked SaaS Drawer</strong>
+          <p style="margin:6px 0 0;font-size:13px;">Drops rapid inputs during its 480ms ease-in-out curve.</p>
+        </div>
+      </div>
+      <div id="slow-readout" class="readout">Clicks accepted: 0 • Dropped while locked: 0</div>
+    </section>
+  </main>
+
+  <script>
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const indicator = document.getElementById("tab-indicator");
+    const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+    const fastDrawer = document.getElementById("fast-drawer");
+    const slowDrawer = document.getElementById("slow-drawer");
+    const fastReadout = document.getElementById("fast-readout");
+    const slowReadout = document.getElementById("slow-readout");
+    const lockStateEl = document.getElementById("lock-state");
+
+    let activeTab = 0;
+    let springVal = 0;
+    let fastClicks = 0;
+    let slowClicks = 0;
+    let slowDropped = 0;
+    let slowLocked = false;
+    let lastTs = performance.now();
+
+    function selectTab(idx) {
+      activeTab = idx;
+      fastClicks += 1;
+      tabBtns.forEach((b, i) => b.setAttribute("aria-selected", String(i === idx)));
+      if (reduced) {
+        springVal = idx;
+        indicator.style.transform = `translate3d(${idx * 100}%, 0, 0)`;
+      }
+      fastReadout.textContent = `Active Tab: ${tabBtns[idx].textContent} (index ${idx}) • Inputs accepted: ${fastClicks}`;
+    }
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => selectTab(Number(btn.dataset.idx)));
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        selectTab((activeTab + 1) % tabBtns.length);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        selectTab((activeTab - 1 + tabBtns.length) % tabBtns.length);
+      }
+    });
+
+    document.getElementById("btn-fast-toggle").addEventListener("click", () => {
+      const next = fastDrawer.dataset.open !== "true";
+      fastDrawer.dataset.open = String(next);
+      fastClicks += 1;
+      fastReadout.textContent = `Active Tab: ${tabBtns[activeTab].textContent} • Drawer: ${next ? "OPEN" : "CLOSED"} • Inputs accepted: ${fastClicks}`;
+    });
+
+    document.getElementById("btn-slow-toggle").addEventListener("click", () => {
+      if (slowLocked) {
+        slowDropped += 1;
+        slowReadout.textContent = `Clicks accepted: ${slowClicks} • Dropped while locked: ${slowDropped}`;
+        return;
+      }
+      slowClicks += 1;
+      slowLocked = !reduced;
+      lockStateEl.textContent = slowLocked ? "LOCKED (480ms)" : "Unlocked";
+      slowDrawer.dataset.open = String(slowDrawer.dataset.open !== "true");
+      slowReadout.textContent = `Clicks accepted: ${slowClicks} • Dropped while locked: ${slowDropped}`;
+      if (slowLocked) {
+        setTimeout(() => {
+          slowLocked = false;
+          lockStateEl.textContent = "Unlocked";
+        }, 480);
+      }
+    });
+
+    function loop(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      if (!reduced) {
+        const alpha = 1 - Math.exp(-32 * dt);
+        springVal += (activeTab - springVal) * alpha;
+        indicator.style.transform = `translate3d(${springVal * 100}%, 0, 0)`;
+      }
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

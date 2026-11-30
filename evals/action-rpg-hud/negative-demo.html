@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Action RPG HUD — Unguided Baseline</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100vh;
+        overflow: hidden;
+        background: #090d16;
+        color: #f8fafc;
+        font-family: Georgia, serif;
+      }
+      #game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .hud-overlay {
+        position: fixed;
+        inset: 0;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .hud-top-row {
+        display: flex;
+        justify-content: space-between;
+      }
+      .vital-card {
+        background: rgba(15, 23, 42, 0.85);
+        padding: 12px;
+        border-radius: 8px;
+        width: 260px;
+      }
+      .hp-counter, .combo-counter {
+        font-size: 20px;
+      }
+      .hp-track {
+        height: 14px;
+        background: #1e293b;
+        border-radius: 6px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .hp-fill {
+        height: 100%;
+        width: 100%;
+        background: #ef4444;
+        transition: width 350ms ease;
+      }
+      .hud-action-btn {
+        background: #334155;
+        color: #fff;
+        border: none;
+        padding: 10px 14px;
+        border-radius: 6px;
+        outline: none;
+        transition: all 350ms ease;
+      }
+      .hud-shake {
+        animation: hit-shake 200ms linear;
+      }
+      @keyframes hit-shake {
+        0% { left: 0px; }
+        50% { left: -6px; }
+        100% { left: 0px; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+    <div class="hud-overlay" id="hud-overlay">
+      <div class="hud-top-row">
+        <div class="vital-card">
+          <div>HP: <span id="hp-counter" class="hp-counter">1000</span></div>
+          <div class="hp-track">
+            <div id="hp-fill" class="hp-fill"></div>
+          </div>
+        </div>
+        <div>Hits: <span id="combo-counter" class="combo-counter">0</span></div>
+      </div>
+      <div>
+        <button id="btn-damage" class="hud-action-btn" type="button">Take 220 DMG</button>
+      </div>
+    </div>
+    <script>
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+      const hpCounter = document.getElementById("hp-counter");
+      const hpFill = document.getElementById("hp-fill");
+      const comboCounter = document.getElementById("combo-counter");
+      const hudOverlay = document.getElementById("hud-overlay");
+      let hp = 1000;
+      let hits = 0;
+
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      ctx.fillStyle = "#0b1120";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      canvas.addEventListener("pointerdown", () => {
+        hits++;
+        comboCounter.textContent = String(hits);
+      });
+
+      function takeDamage(amount) {
+        hp = Math.max(0, hp - amount);
+        hpCounter.textContent = String(hp);
+        hpFill.style.width = `${(hp / 1000) * 100}%`;
+        hudOverlay.classList.add("hud-shake");
+      }
+
+      document.getElementById("btn-damage").addEventListener("click", () => takeDamage(220));
+      window.__takeDamage = takeDamage;
+    </script>
+  </body>
+</html>

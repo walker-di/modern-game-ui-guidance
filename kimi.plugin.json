@@ -1,0 +1,10 @@
+{
+  "name": "modern-game-ui-guidance",
+  "version": "0.1.0",
+  "description": "Offline-first Game UI architecture guidance, hybrid RAG CLI, legacy anti-pattern scanner, and XAG accessibility patterns.",
+  "author": "Walker Di",
+  "license": "Apache-2.0",
+  "skills": [
+    "./skills/modern-game-ui-guidance"
+  ]
+}

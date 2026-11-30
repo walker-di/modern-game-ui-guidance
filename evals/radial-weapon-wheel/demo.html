@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Radial Weapon Wheel — Modern Guided</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        background: #090d16;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+      }
+      .hud-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right));
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        pointer-events: none;
+      }
+      .hud-chip, .wheel-toggle-btn {
+        pointer-events: auto;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid #334155;
+        color: #f8fafc;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .wheel-toggle-btn {
+        cursor: pointer;
+        transition: background 90ms ease-out;
+      }
+      .wheel-toggle-btn:focus-visible {
+        outline: 3px solid #facc15;
+        outline-offset: 2px;
+      }
+      .wheel-backdrop {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgba(2, 6, 23, 0.58);
+      }
+      .wheel-backdrop[aria-hidden="true"] {
+        display: none;
+      }
+      #radial-wheel {
+        position: relative;
+        width: 340px;
+        height: 340px;
+        touch-action: none;
+        user-select: none;
+      }
+      .wheel-slice {
+        fill: rgba(30, 41, 59, 0.9);
+        stroke: #475569;
+        stroke-width: 2;
+        transition: fill 90ms ease-out, transform 90ms ease-out;
+        transform-origin: 170px 170px;
+      }
+      .wheel-slice.active {
+        fill: rgba(14, 165, 233, 0.85);
+        stroke: #facc15;
+        transform: scale(1.04);
+      }
+      .wheel-label {
+        fill: #f8fafc;
+        font-size: 11px;
+        font-weight: 700;
+        text-anchor: middle;
+        dominant-baseline: middle;
+        pointer-events: none;
+      }
+      .wheel-center {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        background: #0f172a;
+        border: 2px solid #475569;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 700;
+        pointer-events: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .wheel-slice, .wheel-toggle-btn { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hud-bar">
+      <div class="hud-chip">Equipped: <strong id="equipped-weapon">Katana</strong></div>
+      <button id="toggle-wheel-btn" class="wheel-toggle-btn" type="button">Open Wheel (Tab)</button>
+    </header>
+    <div id="wheel-backdrop" class="wheel-backdrop" aria-hidden="true">
+      <div id="radial-wheel" role="listbox" aria-label="Weapon wheel">
+        <svg id="wheel-svg" viewBox="0 0 340 340" width="340" height="340"></svg>
+        <div id="wheel-center" class="wheel-center">Cancel</div>
+      </div>
+    </div>
+    <script>
+      const weapons = [
+        "Katana", "Pulse Rifle", "Railgun", "Arc Whip",
+        "Cryo Grenade", "Plasma Shotgun", "Holo Decoy", "Med Injector"
+      ];
+      const DEADZONE = 48;
+      const CX = 170;
+      const CY = 170;
+      const R_IN = 52;
+      const R_OUT = 152;
+
+      const backdrop = document.getElementById("wheel-backdrop");
+      const wheel = document.getElementById("radial-wheel");
+      const svg = document.getElementById("wheel-svg");
+      const centerEl = document.getElementById("wheel-center");
+      const equippedEl = document.getElementById("equipped-weapon");
+      const toggleBtn = document.getElementById("toggle-wheel-btn");
+
+      let selectedIdx = null;
+      const sliceEls = [];
+
+      function polar(cx, cy, r, deg) {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+      }
+
+      weapons.forEach((name, idx) => {
+        const step = 360 / weapons.length;
+        const startDeg = idx * step - step / 2;
+        const endDeg = startDeg + step;
+        const [x1, y1] = polar(CX, CY, R_OUT, startDeg);
+        const [x2, y2] = polar(CX, CY, R_OUT, endDeg);
+        const [x3, y3] = polar(CX, CY, R_IN, endDeg);
+        const [x4, y4] = polar(CX, CY, R_IN, startDeg);
+        const d = [
+          `M ${x1.toFixed(1)} ${y1.toFixed(1)}`,
+          `A ${R_OUT} ${R_OUT} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          `L ${x3.toFixed(1)} ${y3.toFixed(1)}`,
+          `A ${R_IN} ${R_IN} 0 0 0 ${x4.toFixed(1)} ${y4.toFixed(1)}`,
+          "Z",
+        ].join(" ");
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        path.setAttribute("class", "wheel-slice");
+        path.dataset.index = String(idx);
+        svg.appendChild(path);
+        sliceEls.push(path);
+
+        const [lx, ly] = polar(CX, CY, (R_IN + R_OUT) / 2, idx * step);
+        const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        label.setAttribute("x", lx.toFixed(1));
+        label.setAttribute("y", ly.toFixed(1));
+        label.setAttribute("class", "wheel-label");
+        label.textContent = name.split(" ")[0];
+        svg.appendChild(label);
+      });
+
+      function updateSelection(clientX, clientY) {
+        const rect = wheel.getBoundingClientRect();
+        const dx = clientX - (rect.left + rect.width / 2);
+        const dy = clientY - (rect.top + rect.height / 2);
+        const dist = Math.hypot(dx, dy);
+        if (dist < DEADZONE) {
+          selectedIdx = null;
+          centerEl.textContent = "Cancel";
+          sliceEls.forEach((s) => s.classList.remove("active"));
+          return;
+        }
+        let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (deg < 0) deg += 360;
+        const step = 360 / weapons.length;
+        const idx = Math.floor(((deg + step / 2) % 360) / step);
+        selectedIdx = idx;
+        centerEl.textContent = weapons[idx];
+        sliceEls.forEach((s, i) => s.classList.toggle("active", i === idx));
+      }
+
+      function setOpen(open) {
+        backdrop.setAttribute("aria-hidden", open ? "false" : "true");
+        if (!open && selectedIdx !== null) {
+          equippedEl.textContent = weapons[selectedIdx];
+        }
+      }
+
+      toggleBtn.addEventListener("click", () => {
+        const isOpen = backdrop.getAttribute("aria-hidden") === "false";
+        setOpen(!isOpen);
+      });
+      wheel.addEventListener("pointermove", (e) => updateSelection(e.clientX, e.clientY));
+      wheel.addEventListener("pointerup", () => setOpen(false));
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const isOpen = backdrop.getAttribute("aria-hidden") === "false";
+          setOpen(!isOpen);
+        }
+      });
+    </script>
+  </body>
+</html>

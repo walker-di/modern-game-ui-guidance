@@ -1,0 +1,70 @@
+{
+  "name": "modern-game-ui-guidance",
+  "version": "0.1.0",
+  "description": "Offline-first Game UI architecture guidance, hybrid BM25 + int8 vector RAG CLI, legacy anti-pattern scanner, and Playwright benchmarks.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/walker-di/modern-game-ui-guidance.git"
+  },
+  "homepage": "https://github.com/walker-di/modern-game-ui-guidance",
+  "keywords": [
+    "game-ui",
+    "hud",
+    "gamepad",
+    "accessibility",
+    "xag",
+    "agent-skills",
+    "rag",
+    "webgl",
+    "canvas"
+  ],
+  "bin": {
+    "modern-game-ui-guidance": "skills/modern-game-ui-guidance/modern-game-ui.mjs"
+  },
+  "files": [
+    "skills",
+    "plugin.json",
+    ".claude-plugin",
+    ".codex-plugin",
+    ".cursor-plugin",
+    ".github/plugin",
+    ".grok-plugin",
+    ".agents",
+    "gemini-extension.json",
+    "kimi.plugin.json",
+    "policies",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "node src/build/build-guides.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "node src/build/lint.ts",
+    "test": "node --test src/**/*.test.ts",
+    "eval": "node evals/run-evals.ts",
+    "dashboard": "node evals/serve-dashboard.ts"
+  },
+  "devDependencies": {
+    "@11ty/gray-matter": "^2.0.0",
+    "@playwright/test": "1.61.1",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "playwright": "1.61.1",
+    "typescript": "^5.8.0"
+  },
+  "contributes": {
+    "chatSkills": [
+      "./skills/modern-game-ui-guidance"
+    ]
+  },
+  "pi": {
+    "skills": [
+      "./skills/modern-game-ui-guidance"
+    ]
+  }
+}

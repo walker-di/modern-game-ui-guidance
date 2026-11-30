@@ -1,0 +1,20 @@
+{
+  "name": "modern-game-ui-guidance-marketplace",
+  "owner": {
+    "name": "Walker Di",
+    "url": "https://github.com/walker-di"
+  },
+  "metadata": {
+    "description": "Modern Game UI Guidance plugin marketplace"
+  },
+  "plugins": [
+    {
+      "name": "modern-game-ui-guidance",
+      "source": "./",
+      "description": "Offline-first Game UI architecture guidance, hybrid RAG CLI, and legacy anti-pattern scanner.",
+      "version": "0.1.0",
+      "license": "Apache-2.0",
+      "category": "development"
+    }
+  ]
+}

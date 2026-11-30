@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Menu Input Buffering & Pause Guard</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; font-family: system-ui, sans-serif; background: #0b0f17; color: #f8fafc; display: grid; place-items: center; padding: 24px; }
+    .panel { width: min(560px, 100%); background: #111827; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 20px; display: grid; gap: 14px; }
+    .stage { position: relative; height: 180px; background: #020617; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16); display: grid; place-items: center; cursor: crosshair; }
+    .modal { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.92); border-radius: 8px; display: grid; place-items: center; gap: 10px; align-content: center; }
+    .modal[hidden] { display: none; }
+    button { min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); background: #1e293b; color: #f8fafc; font-weight: 600; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+    .log { font-family: ui-monospace, monospace; font-size: 0.82rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <h1 style="margin:0;font-size:1.2rem;">Rising-Edge Pause & Pointer-Release Resume Guard</h1>
+    <div class="stage" id="stage">
+      <div>Click stage to fire • Press <strong>Esc</strong> to toggle Pause</div>
+      <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-label="Pause Menu">
+        <strong>Paused</strong>
+        <button type="button" id="resume-btn">Resume (No Ghost Shot!)</button>
+      </div>
+    </div>
+    <div class="log" id="log">Shots fired in world: 0 | Esc repeats blocked: 0</div>
+  </main>
+  <script>
+    const stage = document.getElementById("stage");
+    const modal = document.getElementById("modal");
+    const resumeBtn = document.getElementById("resume-btn");
+    const logEl = document.getElementById("log");
+
+    let shots = 0;
+    let blockedRepeats = 0;
+    let lockUntil = 0;
+    let waitRelease = false;
+
+    function updateLog() {
+      logEl.textContent = `Shots fired in world: ${shots} | Esc repeats blocked: ${blockedRepeats}`;
+    }
+
+    function openPause() {
+      modal.hidden = false;
+      resumeBtn.focus();
+    }
+
+    function closePause() {
+      modal.hidden = true;
+      lockUntil = performance.now() + 120;
+      waitRelease = true;
+    }
+
+    window.addEventListener("pointerup", (e) => {
+      if (e.buttons === 0) waitRelease = false;
+    });
+
+    stage.addEventListener("pointerdown", (e) => {
+      if (!modal.hidden || e.target.closest("#modal")) return;
+      if (waitRelease || performance.now() < lockUntil) return;
+      shots += 1;
+      updateLog();
+    });
+
+    resumeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closePause();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code !== "Escape") return;
+      if (e.repeat) {
+        blockedRepeats += 1;
+        updateLog();
+        return;
+      }
+      e.preventDefault();
+      if (modal.hidden) openPause();
+      else closePause();
+    });
+  </script>
+</body>
+</html>

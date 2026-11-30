@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Typewriter Dialogue — Unguided Baseline</title>
+    <style>
+      body {
+        margin: 0;
+        height: 100vh;
+        background: #0b1020;
+        color: #f8fafc;
+        font-family: sans-serif;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 20px;
+      }
+      .dialogue-box {
+        width: 720px;
+        background: #111827;
+        padding: 18px;
+        border-radius: 10px;
+      }
+      .dialogue-text { font-size: 16px; min-height: 44px; }
+      .choice-btn { outline: none; }
+    </style>
+  </head>
+  <body>
+    <div class="dialogue-box">
+      <div id="speaker-name">Archivist Veyra</div>
+      <p id="dialogue-text" class="dialogue-text"></p>
+      <div id="choices-panel" hidden></div>
+      <div id="advance-prompt">Press Space to continue</div>
+    </div>
+    <script>
+      const lines = [
+        "The orbital relay wakes every forty cycles, yet its beacon stays silent until someone aligns the prism array.",
+        "Second line skipped straight ahead!"
+      ];
+      let lineIdx = 0;
+      let charIdx = 0;
+      const textEl = document.getElementById("dialogue-text");
+      setInterval(() => {
+        if (charIdx < lines[lineIdx].length) {
+          textEl.innerHTML += lines[lineIdx][charIdx++];
+        }
+      }, 45);
+      window.addEventListener("keydown", (e) => {
+        if (e.key === " ") {
+          e.preventDefault();
+          lineIdx = Math.min(lines.length - 1, lineIdx + 1);
+          charIdx = 0;
+          textEl.innerHTML = "";
+        }
+      });
+    </script>
+  </body>
+</html>

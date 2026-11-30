@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Directional Subtitles — Modern Guided</title>
+    <style>
+      :root {
+        --sub-scale: 1;
+        --plate-bg: rgba(10, 14, 23, 0.92);
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        background: linear-gradient(135deg, #bae6fd 0%, #fde68a 50%, #fbcfe8 100%);
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .controls-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right));
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        background: rgba(15, 23, 42, 0.86);
+      }
+      button {
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 90ms ease-out;
+      }
+      button:focus-visible {
+        outline: 3px solid #facc15;
+        outline-offset: 2px;
+      }
+      .subtitle-dock {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        padding: 16px max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+      .subtitle-plate {
+        max-width: 720px;
+        background: var(--plate-bg);
+        color: #f8fafc;
+        border: 1px solid rgba(248, 250, 252, 0.25);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: calc(16px * var(--sub-scale));
+        line-height: 1.45;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .dir-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: #1e293b;
+        color: #facc15;
+        font-weight: 800;
+        font-size: 0.85em;
+      }
+      .speaker-tag {
+        color: #38bdf8;
+        font-weight: 800;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="controls-bar">
+      <button id="btn-left-sfx" type="button">Trigger Left Footsteps</button>
+      <button id="btn-right-sfx" type="button">Trigger Right Explosion</button>
+      <button id="btn-scale-150" type="button">Scale 150%</button>
+      <button id="btn-scale-100" type="button">Scale 100%</button>
+      <button id="btn-toggle-hc" type="button">High Contrast: ON</button>
+    </div>
+
+    <div id="subtitle-dock" class="subtitle-dock" aria-live="polite">
+      <div id="subtitle-plate" class="subtitle-plate">
+        <span id="dir-badge" class="dir-badge">◀ Left</span>
+        <span id="speaker-tag" class="speaker-tag">[Scout]</span>
+        <span id="subtitle-line">Watch the flank—turret tracking north!</span>
+      </div>
+    </div>
+
+    <script>
+      const plate = document.getElementById("subtitle-plate");
+      const dirBadge = document.getElementById("dir-badge");
+      const speakerTag = document.getElementById("speaker-tag");
+      const lineEl = document.getElementById("subtitle-line");
+      let highContrast = true;
+
+      function emitCaption(direction, speaker, text) {
+        dirBadge.textContent =
+          direction === "left" ? "◀ Left" : direction === "right" ? "Right ▶" : "▲ Ahead";
+        speakerTag.textContent = `[${speaker}]`;
+        lineEl.textContent = text;
+      }
+
+      document.getElementById("btn-left-sfx").addEventListener("click", () => {
+        emitCaption("left", "SFX", "Heavy footsteps approaching from west corridor");
+      });
+      document.getElementById("btn-right-sfx").addEventListener("click", () => {
+        emitCaption("right", "Commander", "Breach charge detonated on starboard hull!");
+      });
+      document.getElementById("btn-scale-150").addEventListener("click", () => {
+        document.documentElement.style.setProperty("--sub-scale", "1.5");
+      });
+      document.getElementById("btn-scale-100").addEventListener("click", () => {
+        document.documentElement.style.setProperty("--sub-scale", "1");
+      });
+      document.getElementById("btn-toggle-hc").addEventListener("click", (e) => {
+        highContrast = !highContrast;
+        document.documentElement.style.setProperty(
+          "--plate-bg",
+          highContrast ? "rgba(10, 14, 23, 0.92)" : "rgba(15, 23, 42, 0.88)"
+        );
+        e.target.textContent = `High Contrast: ${highContrast ? "ON" : "STD"}`;
+      });
+      window.__emitCaption = emitCaption;
+      void plate;
+    </script>
+  </body>
+</html>

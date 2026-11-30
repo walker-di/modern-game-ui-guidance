@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Gamepad & Keyboard Spatial Focus Navigation</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; font-family: system-ui, sans-serif; background: #0b0f17; color: #f8fafc; display: grid; place-items: center; padding: 24px; }
+    .panel { width: min(680px, 100%); background: #111827; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 20px; display: grid; gap: 16px; }
+    .layout { display: grid; grid-template-columns: 160px 1fr; gap: 16px; }
+    .sidebar { display: grid; gap: 10px; align-content: start; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    button {
+      min-height: 54px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 3px solid #38bdf8;
+      outline-offset: 2px;
+      background: #0f2942;
+    }
+    .status { font-size: 0.85rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <main class="panel" id="scope" data-focus-scope>
+    <div>
+      <h1 style="margin:0 0 6px;font-size:1.2rem;">2D Spatial Focus Navigation (Keyboard + Gamepad)</h1>
+      <p style="margin:0;color:#94a3b8;font-size:0.9rem;">Use <strong>Arrow keys / WASD</strong> or a connected <strong>Gamepad D-Pad / Left Stick</strong> to move across the sidebar and irregular grid.</p>
+    </div>
+    <div class="layout">
+      <div class="sidebar">
+        <button type="button" data-nav>All Gear</button>
+        <button type="button" data-nav>Weapons</button>
+        <button type="button" data-nav>Armor</button>
+      </div>
+      <div class="grid">
+        <button type="button" data-nav>Blade</button>
+        <button type="button" data-nav>Bow</button>
+        <button type="button" data-nav>Staff</button>
+        <button type="button" data-nav style="grid-column: span 2;">Heavy Greatshield</button>
+        <button type="button" data-nav>Charm</button>
+        <button type="button" data-nav>Potion</button>
+        <button type="button" data-nav>Elixir</button>
+        <button type="button" data-nav>Scroll</button>
+      </div>
+    </div>
+    <div class="status" id="status">Focused: none (press an arrow key or move gamepad stick)</div>
+  </main>
+  <script>
+    const scope = document.getElementById("scope");
+    const status = document.getElementById("status");
+    const candidates = () => [...scope.querySelectorAll("[data-nav]")];
+
+    function findNext(current, dir) {
+      const from = current.getBoundingClientRect();
+      const fx = from.left + from.width / 2;
+      const fy = from.top + from.height / 2;
+      let best = null;
+      let bestScore = Infinity;
+      for (const el of candidates()) {
+        if (el === current || el.disabled) continue;
+        const r = el.getBoundingClientRect();
+        const dx = r.left + r.width / 2 - fx;
+        const dy = r.top + r.height / 2 - fy;
+        let primary = 0, ortho = 0;
+        if (dir === "right") { if (dx <= 2) continue; primary = dx; ortho = Math.abs(dy); }
+        if (dir === "left")  { if (dx >= -2) continue; primary = -dx; ortho = Math.abs(dy); }
+        if (dir === "down")  { if (dy <= 2) continue; primary = dy; ortho = Math.abs(dx); }
+        if (dir === "up")    { if (dy >= -2) continue; primary = -dy; ortho = Math.abs(dx); }
+        const score = primary + ortho * 2.5;
+        if (score < bestScore) { bestScore = score; best = el; }
+      }
+      return best;
+    }
+
+    function move(dir) {
+      const current = candidates().includes(document.activeElement) ? document.activeElement : candidates()[0];
+      const next = document.activeElement === current ? findNext(current, dir) : current;
+      if (next) {
+        next.focus({ preventScroll: true });
+        status.textContent = `Focused: ${next.textContent} (via ${dir})`;
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const map = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+      const dir = map[e.code];
+      if (!dir) return;
+      e.preventDefault();
+      move(dir);
+    });
+
+    scope.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-nav]");
+      if (btn) status.textContent = `Activated: ${btn.textContent}`;
+    });
+
+    let heldDir = null, nextRepeat = 0, prevA = false;
+    function pollGamepad(now) {
+      const pad = (navigator.getGamepads?.() ?? []).find((p) => p && p.connected);
+      if (pad) {
+        const ax = Math.abs(pad.axes[0] ?? 0) > 0.45 ? pad.axes[0] : 0;
+        const ay = Math.abs(pad.axes[1] ?? 0) > 0.45 ? pad.axes[1] : 0;
+        let dir = null;
+        if (pad.buttons[12]?.pressed || ay < -0.45) dir = "up";
+        else if (pad.buttons[13]?.pressed || ay > 0.45) dir = "down";
+        else if (pad.buttons[14]?.pressed || ax < -0.45) dir = "left";
+        else if (pad.buttons[15]?.pressed || ax > 0.45) dir = "right";
+        if (dir !== heldDir) {
+          heldDir = dir;
+          if (dir) { move(dir); nextRepeat = now + 380; }
+        } else if (dir && now >= nextRepeat) {
+          move(dir); nextRepeat = now + 110;
+        }
+        const a = Boolean(pad.buttons[0]?.pressed);
+        if (a && !prevA && document.activeElement?.matches("[data-nav]")) document.activeElement.click();
+        prevA = a;
+      }
+      requestAnimationFrame(pollGamepad);
+    }
+    candidates()[0].focus();
+    requestAnimationFrame(pollGamepad);
+  </script>
+</body>
+</html>

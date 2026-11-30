@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Settings Screen with Dirty State & Revert Timer Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ui-scale: 1;
+      --bg: #0b101b;
+      --panel: #141c2e;
+      --border: #2c3f63;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #fbbf24;
+    }
+
+    .hc-mode {
+      --bg: #000000;
+      --panel: #0a0a0a;
+      --border: #ffffff;
+      --accent: #facc15;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .settings-card {
+      width: min(560px, 100%);
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      transform: scale(var(--ui-scale));
+      transform-origin: center;
+      transition: transform 110ms ease-out;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .header-row h1 { margin: 0; font-size: 20px; }
+
+    .dirty-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .dirty-pill[data-dirty="true"] {
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1a253d;
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      border-color: var(--accent);
+      background: #223257;
+    }
+
+    .field {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #22304c;
+    }
+
+    .field label { font-size: 14px; font-weight: 600; }
+    .field select, .field input[type="range"] { accent-color: var(--accent); }
+    .field select {
+      min-height: 40px;
+      background: #0d1424;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .footer-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1a253d;
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn--primary {
+      background: #0284c7;
+      border-color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn:focus-visible, .tab-btn:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Revert modal lives OUTSIDE scaled container so bad scale never hides it */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgb(4 7 14 / 0.78);
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop[hidden] { display: none; }
+
+    .modal-card {
+      width: min(400px, 100%);
+      background: #141c2e;
+      border: 2px solid var(--warn);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .countdown {
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      color: var(--warn);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .modal-actions .btn { flex: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .settings-card { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="settings-shell" class="settings-card">
+    <div class="header-row">
+      <h1>Game Settings</h1>
+      <span id="dirty-pill" class="dirty-pill" data-dirty="false">Saved</span>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="display">Display &amp; Scale</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="audio">Audio</button>
+    </div>
+
+    <section id="panel-display">
+      <div class="field">
+        <label for="opt-scale">UI Scale (triggers revert check)</label>
+        <select id="opt-scale">
+          <option value="0.85">0.85x (Compact)</option>
+          <option value="1" selected>1.00x (Default)</option>
+          <option value="1.15">1.15x (Large)</option>
+          <option value="1.3">1.30x (Extra Large)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opt-hc">High Contrast Theme (triggers revert check)</label>
+        <input id="opt-hc" type="checkbox" style="width:22px;height:22px;" />
+      </div>
+    </section>
+
+    <section id="panel-audio" hidden>
+      <div class="field">
+        <label for="opt-vol">Master Volume (<span id="vol-readout" style="font-variant-numeric:tabular-nums;">80%</span>)</label>
+        <input id="opt-vol" type="range" min="0" max="100" value="80" />
+      </div>
+    </section>
+
+    <div class="footer-actions">
+      <button id="btn-discard" type="button" class="btn" disabled>Discard</button>
+      <button id="btn-apply" type="button" class="btn btn--primary" disabled>Apply Changes</button>
+    </div>
+  </main>
+
+  <section id="revert-modal" class="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="revert-title" hidden>
+    <div class="modal-card">
+      <h2 id="revert-title" style="margin:0 0 8px;">Keep Display Changes?</h2>
+      <p style="margin:0;color:#cbd5e1;font-size:14px;line-height:1.45;">
+        Reverting to previous settings in <span id="revert-timer" class="countdown">15</span>s.
+        Default focus is on <strong>Revert</strong> so accidental Enter fails safe.
+      </p>
+      <div class="modal-actions">
+        <button id="btn-revert" type="button" class="btn">Revert Now (Esc)</button>
+        <button id="btn-keep" type="button" class="btn btn--primary">Keep Changes</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const settingsShell = document.getElementById("settings-shell");
+    const dirtyPill = document.getElementById("dirty-pill");
+    const optScale = document.getElementById("opt-scale");
+    const optHc = document.getElementById("opt-hc");
+    const optVol = document.getElementById("opt-vol");
+    const volReadout = document.getElementById("vol-readout");
+    const btnDiscard = document.getElementById("btn-discard");
+    const btnApply = document.getElementById("btn-apply");
+    const revertModal = document.getElementById("revert-modal");
+    const revertTimerEl = document.getElementById("revert-timer");
+    const btnRevert = document.getElementById("btn-revert");
+    const btnKeep = document.getElementById("btn-keep");
+
+    let committed = { scale: "1", highContrast: false, volume: "80" };
+    let draft = { ...committed };
+    let previousBeforeTest = null;
+    let intervalId = null;
+    let secondsLeft = 15;
+
+    function isDirty() {
+      return (
+        draft.scale !== committed.scale ||
+        draft.highContrast !== committed.highContrast ||
+        draft.volume !== committed.volume
+      );
+    }
+
+    function applyVisuals(cfg) {
+      document.documentElement.style.setProperty("--ui-scale", cfg.scale);
+      document.documentElement.classList.toggle("hc-mode", cfg.highContrast);
+    }
+
+    function syncUi() {
+      optScale.value = draft.scale;
+      optHc.checked = draft.highContrast;
+      optVol.value = draft.volume;
+      volReadout.textContent = `${draft.volume}%`;
+      const dirty = isDirty();
+      dirtyPill.dataset.dirty = String(dirty);
+      dirtyPill.textContent = dirty ? "Unsaved Draft" : "Saved";
+      btnDiscard.disabled = !dirty;
+      btnApply.disabled = !dirty;
+    }
+
+    document.querySelectorAll("[role='tab']").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const target = tab.dataset.tab;
+        document.querySelectorAll("[role='tab']").forEach((t) =>
+          t.setAttribute("aria-selected", String(t === tab))
+        );
+        document.getElementById("panel-display").hidden = target !== "display";
+        document.getElementById("panel-audio").hidden = target !== "audio";
+      });
+    });
+
+    optScale.addEventListener("change", () => { draft.scale = optScale.value; syncUi(); });
+    optHc.addEventListener("change", () => { draft.highContrast = optHc.checked; syncUi(); });
+    optVol.addEventListener("input", () => { draft.volume = optVol.value; syncUi(); });
+
+    btnDiscard.addEventListener("click", () => {
+      draft = { ...committed };
+      applyVisuals(committed);
+      syncUi();
+    });
+
+    function finishRevert() {
+      clearInterval(intervalId);
+      intervalId = null;
+      if (previousBeforeTest) {
+        draft = { ...previousBeforeTest };
+        committed = { ...previousBeforeTest };
+        applyVisuals(committed);
+      }
+      settingsShell.inert = false;
+      revertModal.hidden = true;
+      syncUi();
+      btnApply.focus({ preventScroll: true });
+    }
+
+    function confirmKeep() {
+      clearInterval(intervalId);
+      intervalId = null;
+      committed = { ...draft };
+      settingsShell.inert = false;
+      revertModal.hidden = true;
+      syncUi();
+      btnApply.focus({ preventScroll: true });
+    }
+
+    btnApply.addEventListener("click", () => {
+      const risky = draft.scale !== committed.scale || draft.highContrast !== committed.highContrast;
+      if (!risky) {
+        committed = { ...draft };
+        syncUi();
+        return;
+      }
+
+      previousBeforeTest = { ...committed };
+      applyVisuals(draft);
+      secondsLeft = 15;
+      revertTimerEl.textContent = "15";
+      settingsShell.inert = true;
+      revertModal.hidden = false;
+      btnRevert.focus({ preventScroll: true });
+
+      intervalId = window.setInterval(() => {
+        secondsLeft -= 1;
+        revertTimerEl.textContent = String(secondsLeft);
+        if (secondsLeft <= 0) finishRevert();
+      }, 1000);
+    });
+
+    btnRevert.addEventListener("click", finishRevert);
+    btnKeep.addEventListener("click", confirmKeep);
+
+    window.addEventListener("keydown", (event) => {
+      if (!revertModal.hidden && event.key === "Escape") {
+        event.preventDefault();
+        finishRevert();
+      }
+    });
+
+    syncUi();
+  </script>
+</body>
+</html>

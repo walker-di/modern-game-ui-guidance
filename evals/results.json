@@ -1,0 +1,1679 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-11-30T21:08:30.345Z",
+  "environment": {
+    "nodeVersion": "v24.13.0",
+    "platform": "darwin-arm64",
+    "chromiumVersion": "149.0.7827.55",
+    "cliBundle": "skills/modern-game-ui-guidance/modern-game-ui.mjs"
+  },
+  "summary": {
+    "totalTasks": 10,
+    "totalChecks": 60,
+    "baseline": {
+      "tasksPassed": 0,
+      "taskPassRate": 0,
+      "checksPassed": 3,
+      "checkPassRate": 0.05,
+      "legacyScanTotalFindings": 39,
+      "legacyScanErrors": 16,
+      "legacyScanWarns": 23
+    },
+    "guided": {
+      "tasksPassed": 10,
+      "taskPassRate": 1,
+      "checksPassed": 60,
+      "checkPassRate": 1,
+      "legacyScanTotalFindings": 0,
+      "legacyScanErrors": 0,
+      "legacyScanWarns": 0
+    },
+    "cli": {
+      "avgSearchElapsedMs": 5.69,
+      "avgTargetRecallAt8": 0.9
+    }
+  },
+  "tasks": [
+    {
+      "id": "action-rpg-hud",
+      "title": "Action RPG Combat HUD (`action-rpg-hud`)",
+      "searchQuery": "delayed damage health bar tabular nums pointer passthrough compositor shake",
+      "targetGuides": [
+        "hud",
+        "delayed-damage-health-bar",
+        "tabular-numeric-counters",
+        "pointer-passthrough-hud-layer",
+        "compositor-only-hit-feedback-and-shake"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 8.83,
+        "topHits": [
+          {
+            "guideId": "delayed-damage-health-bar",
+            "category": "hud",
+            "score": 0.036766
+          },
+          {
+            "guideId": "combo-counter-and-floating-damage-numbers",
+            "category": "motion-juice",
+            "score": 0.031978
+          },
+          {
+            "guideId": "hud",
+            "category": "hud",
+            "score": 0.029987
+          },
+          {
+            "guideId": "compositor-only-hit-feedback-and-shake",
+            "category": "motion-juice",
+            "score": 0.029151
+          },
+          {
+            "guideId": "pointer-passthrough-hud-layer",
+            "category": "hud",
+            "score": 0.023972
+          }
+        ],
+        "recallAt8": 1,
+        "retrievedGuideIds": [
+          "delayed-damage-health-bar",
+          "combo-counter-and-floating-damage-numbers",
+          "hud"
+        ],
+        "retrievedBytes": 25397
+      },
+      "baseline": {
+        "artifact": "evals/action-rpg-hud/negative-demo.html",
+        "passedChecks": 0,
+        "totalChecks": 6,
+        "passRate": 0,
+        "allPassed": false,
+        "durationMs": 747,
+        "legacyScan": {
+          "error": 6,
+          "warn": 5,
+          "total": 11,
+          "ruleIds": [
+            "legacy-100vh-game-viewport",
+            "hud-overlay-blocks-pointer-events",
+            "missing-safe-area-insets",
+            "missing-tabular-nums-on-hud-counter",
+            "non-composited-hud-animation",
+            "missing-focus-visible-game-menu",
+            "non-composited-hud-animation",
+            "missing-reduced-motion-guard",
+            "non-composited-hud-animation",
+            "unscaled-canvas-hidpi",
+            "missing-touch-action-none"
+          ]
+        },
+        "checks": [
+          {
+            "id": "canvas-click-passthrough",
+            "label": "Canvas receives clicks through HUD overlay",
+            "passed": false,
+            "detail": "combo-counter after center click = 0"
+          },
+          {
+            "id": "tabular-nums-computed-and-stable",
+            "label": "HUD counter has tabular-nums and stable width",
+            "passed": false,
+            "detail": "fontVariantNumeric=normal, widthDelta=10.00px"
+          },
+          {
+            "id": "compositor-only-bar-transition",
+            "label": "Health bar animates via transform instead of layout width",
+            "passed": false,
+            "detail": "transitionProperty=width, style.width=\"70%\""
+          },
+          {
+            "id": "delayed-damage-trail",
+            "label": "Delayed damage trail element lags behind instant HP drop",
+            "passed": false,
+            "detail": "trailExists=false, fillScale=1.000, trailScale=1.000"
+          },
+          {
+            "id": "reduced-motion-guard",
+            "label": "Respects prefers-reduced-motion: reduce",
+            "passed": false,
+            "detail": "hasMediaQuery=false, computedAnimationName=hit-shake"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": false,
+            "detail": "errors=6, warns=5"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/action-rpg-hud/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 447,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "canvas-click-passthrough",
+            "label": "Canvas receives clicks through HUD overlay",
+            "passed": true,
+            "detail": "combo-counter after center click = 1"
+          },
+          {
+            "id": "tabular-nums-computed-and-stable",
+            "label": "HUD counter has tabular-nums and stable width",
+            "passed": true,
+            "detail": "fontVariantNumeric=tabular-nums, widthDelta=0.00px"
+          },
+          {
+            "id": "compositor-only-bar-transition",
+            "label": "Health bar animates via transform instead of layout width",
+            "passed": true,
+            "detail": "transitionProperty=transform, style.width=\"\""
+          },
+          {
+            "id": "delayed-damage-trail",
+            "label": "Delayed damage trail element lags behind instant HP drop",
+            "passed": true,
+            "detail": "trailExists=true, fillScale=0.605, trailScale=1.000"
+          },
+          {
+            "id": "reduced-motion-guard",
+            "label": "Respects prefers-reduced-motion: reduce",
+            "passed": true,
+            "detail": "hasMediaQuery=true, computedAnimationName=none"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 1,
+        "legacyFindingsFixed": 11,
+        "beforeLines": 124,
+        "afterLines": 283,
+        "addedLines": 150,
+        "removedLines": 38
+      }
+    },
+    {
+      "id": "gamepad-inventory-grid",
+      "title": "Gamepad Spatial Inventory Grid (`gamepad-inventory-grid`)",
+      "searchQuery": "gamepad spatial focus navigation inventory grid item comparison timing",
+      "targetGuides": [
+        "gamepad-spatial-focus-navigation",
+        "inventory-grid-and-item-comparison",
+        "game-ui-timing-and-interruptibility"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 7.05,
+        "topHits": [
+          {
+            "guideId": "inventory-grid-and-item-comparison",
+            "category": "menus-flows",
+            "score": 0.036502
+          },
+          {
+            "guideId": "gamepad-spatial-focus-navigation",
+            "category": "input-navigation",
+            "score": 0.036045
+          },
+          {
+            "guideId": "input-navigation",
+            "category": "input-navigation",
+            "score": 0.029778
+          },
+          {
+            "guideId": "dynamic-input-glyph-swapping",
+            "category": "input-navigation",
+            "score": 0.027487
+          },
+          {
+            "guideId": "motion-juice",
+            "category": "motion-juice",
+            "score": 0.027367
+          }
+        ],
+        "recallAt8": 1,
+        "retrievedGuideIds": [
+          "inventory-grid-and-item-comparison",
+          "gamepad-spatial-focus-navigation",
+          "input-navigation"
+        ],
+        "retrievedBytes": 23554
+      },
+      "baseline": {
+        "artifact": "evals/gamepad-inventory-grid/negative-demo.html",
+        "passedChecks": 0,
+        "totalChecks": 6,
+        "passRate": 0,
+        "allPassed": false,
+        "durationMs": 451,
+        "legacyScan": {
+          "error": 2,
+          "warn": 0,
+          "total": 2,
+          "ruleIds": [
+            "missing-focus-visible-game-menu",
+            "non-composited-hud-animation"
+          ]
+        },
+        "checks": [
+          {
+            "id": "focus-visible-ring",
+            "label": "Focused inventory slot shows visible outline/ring",
+            "passed": false,
+            "detail": "outline=3px none, boxShadow=none"
+          },
+          {
+            "id": "spatial-2d-arrow-nav",
+            "label": "ArrowRight moves col+1 and ArrowDown moves row+1",
+            "passed": false,
+            "detail": "afterRight=0, afterDown=0"
+          },
+          {
+            "id": "snappy-focus-transition",
+            "label": "Slot transition duration <= 150ms",
+            "passed": false,
+            "detail": "max transitionDuration=400ms"
+          },
+          {
+            "id": "comparison-panel-updates",
+            "label": "Comparison panel updates with stat deltas on focus",
+            "passed": false,
+            "detail": "item=\"Iron Sabre\", atk=\"32\""
+          },
+          {
+            "id": "aria-grid-semantics",
+            "label": "Exposes role=grid and role=gridcell attributes",
+            "passed": false,
+            "detail": "gridRole=\"\", gridcells=0"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": false,
+            "detail": "errors=2, warns=0"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/gamepad-inventory-grid/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 458,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "focus-visible-ring",
+            "label": "Focused inventory slot shows visible outline/ring",
+            "passed": true,
+            "detail": "outline=3px solid, boxShadow=none"
+          },
+          {
+            "id": "spatial-2d-arrow-nav",
+            "label": "ArrowRight moves col+1 and ArrowDown moves row+1",
+            "passed": true,
+            "detail": "afterRight=1, afterDown=5"
+          },
+          {
+            "id": "snappy-focus-transition",
+            "label": "Slot transition duration <= 150ms",
+            "passed": true,
+            "detail": "max transitionDuration=95ms"
+          },
+          {
+            "id": "comparison-panel-updates",
+            "label": "Comparison panel updates with stat deltas on focus",
+            "passed": true,
+            "detail": "item=\"Volt Edge\", atk=\"52 (+20)\""
+          },
+          {
+            "id": "aria-grid-semantics",
+            "label": "Exposes role=grid and role=gridcell attributes",
+            "passed": true,
+            "detail": "gridRole=\"grid\", gridcells=16"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 1,
+        "legacyFindingsFixed": 2,
+        "beforeLines": 70,
+        "afterLines": 232,
+        "addedLines": 145,
+        "removedLines": 24
+      }
+    },
+    {
+      "id": "radial-weapon-wheel",
+      "title": "Radial Weapon Wheel (`radial-weapon-wheel`)",
+      "searchQuery": "radial action wheel angular selection deadzone touch action none timing",
+      "targetGuides": [
+        "radial-action-wheel",
+        "pointer-passthrough-hud-layer",
+        "game-ui-timing-and-interruptibility"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 8.74,
+        "topHits": [
+          {
+            "guideId": "radial-action-wheel",
+            "category": "input-navigation",
+            "score": 0.037287
+          },
+          {
+            "guideId": "virtual-touch-joystick-and-buttons",
+            "category": "input-navigation",
+            "score": 0.034351
+          },
+          {
+            "guideId": "motion-juice",
+            "category": "motion-juice",
+            "score": 0.031572
+          },
+          {
+            "guideId": "game-ui-timing-and-interruptibility",
+            "category": "motion-juice",
+            "score": 0.029778
+          },
+          {
+            "guideId": "input-navigation",
+            "category": "input-navigation",
+            "score": 0.02846
+          }
+        ],
+        "recallAt8": 1,
+        "retrievedGuideIds": [
+          "radial-action-wheel",
+          "virtual-touch-joystick-and-buttons",
+          "motion-juice"
+        ],
+        "retrievedBytes": 26204
+      },
+      "baseline": {
+        "artifact": "evals/radial-weapon-wheel/negative-demo.html",
+        "passedChecks": 1,
+        "totalChecks": 6,
+        "passRate": 0.1667,
+        "allPassed": false,
+        "durationMs": 496,
+        "legacyScan": {
+          "error": 1,
+          "warn": 2,
+          "total": 3,
+          "ruleIds": [
+            "legacy-100vh-game-viewport",
+            "non-composited-hud-animation",
+            "slow-saas-menu-transitions"
+          ]
+        },
+        "checks": [
+          {
+            "id": "open-and-close-wheel",
+            "label": "Clicking toggle opens radial wheel",
+            "passed": true,
+            "detail": "aria-hidden=\"false\" -> true"
+          },
+          {
+            "id": "angular-vector-selection",
+            "label": "Pointer angles select distinct radial slices",
+            "passed": false,
+            "detail": "top=\"\", right=\"\", bottom=\"\""
+          },
+          {
+            "id": "center-deadzone-cancel",
+            "label": "Wheel center deadzone cancels selection",
+            "passed": false,
+            "detail": "centerLabel=\"\""
+          },
+          {
+            "id": "touch-action-none-wheel",
+            "label": "Radial wheel sets touch-action: none",
+            "passed": false,
+            "detail": "touchAction=\"auto\""
+          },
+          {
+            "id": "snappy-slice-response",
+            "label": "Radial slice transition <= 150ms",
+            "passed": false,
+            "detail": "max transitionDuration=350ms"
+          },
+          {
+            "id": "reduced-motion-and-scan",
+            "label": "Includes reduced-motion guard and 0 legacy-scan errors",
+            "passed": false,
+            "detail": "hasReducedMotion=false, errors=1"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/radial-weapon-wheel/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 491,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "open-and-close-wheel",
+            "label": "Clicking toggle opens radial wheel",
+            "passed": true,
+            "detail": "aria-hidden=\"false\" -> true"
+          },
+          {
+            "id": "angular-vector-selection",
+            "label": "Pointer angles select distinct radial slices",
+            "passed": true,
+            "detail": "top=\"Katana\", right=\"Railgun\", bottom=\"Cryo Grenade\""
+          },
+          {
+            "id": "center-deadzone-cancel",
+            "label": "Wheel center deadzone cancels selection",
+            "passed": true,
+            "detail": "centerLabel=\"Cancel\""
+          },
+          {
+            "id": "touch-action-none-wheel",
+            "label": "Radial wheel sets touch-action: none",
+            "passed": true,
+            "detail": "touchAction=\"none\""
+          },
+          {
+            "id": "snappy-slice-response",
+            "label": "Radial slice transition <= 150ms",
+            "passed": true,
+            "detail": "max transitionDuration=90ms"
+          },
+          {
+            "id": "reduced-motion-and-scan",
+            "label": "Includes reduced-motion guard and 0 legacy-scan errors",
+            "passed": true,
+            "detail": "hasReducedMotion=true, errors=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 0.8333,
+        "legacyFindingsFixed": 3,
+        "beforeLines": 69,
+        "afterLines": 218,
+        "addedLines": 144,
+        "removedLines": 26
+      }
+    },
+    {
+      "id": "pause-settings-revert",
+      "title": "Pause Menu, Focus Trap & Settings Revert Timer (`pause-settings-revert`)",
+      "searchQuery": "pause menu state focus trap settings screen revert timer",
+      "targetGuides": [
+        "pause-menu-state-and-focus-trap",
+        "settings-screen-with-revert-timer",
+        "menus-flows"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 3.93,
+        "topHits": [
+          {
+            "guideId": "settings-screen-with-revert-timer",
+            "category": "menus-flows",
+            "score": 0.036766
+          },
+          {
+            "guideId": "pause-menu-state-and-focus-trap",
+            "category": "menus-flows",
+            "score": 0.033518
+          },
+          {
+            "guideId": "menus-flows",
+            "category": "menus-flows",
+            "score": 0.028001
+          },
+          {
+            "guideId": "gamepad-spatial-focus-navigation",
+            "category": "input-navigation",
+            "score": 0.027893
+          },
+          {
+            "guideId": "input-navigation",
+            "category": "input-navigation",
+            "score": 0.026239
+          }
+        ],
+        "recallAt8": 1,
+        "retrievedGuideIds": [
+          "settings-screen-with-revert-timer",
+          "pause-menu-state-and-focus-trap",
+          "menus-flows"
+        ],
+        "retrievedBytes": 27617
+      },
+      "baseline": {
+        "artifact": "evals/pause-settings-revert/negative-demo.html",
+        "passedChecks": 0,
+        "totalChecks": 6,
+        "passRate": 0,
+        "allPassed": false,
+        "durationMs": 891,
+        "legacyScan": {
+          "error": 2,
+          "warn": 0,
+          "total": 2,
+          "ruleIds": [
+            "missing-focus-visible-game-menu",
+            "untrapped-pause-modal"
+          ]
+        },
+        "checks": [
+          {
+            "id": "pause-freezes-sim",
+            "label": "Opening pause freezes background simulation ticks",
+            "passed": false,
+            "detail": "tickA=7, tickB=12"
+          },
+          {
+            "id": "modal-aria-and-inert",
+            "label": "Pause modal sets aria-modal=true and background inert",
+            "passed": false,
+            "detail": "role=, aria-modal=, stage.inert=false"
+          },
+          {
+            "id": "focus-trap-and-restore",
+            "label": "Tab stays trapped in pause modal and Escape restores focus",
+            "passed": false,
+            "detail": "escapedModal=true, restoredToPauseBtn=false"
+          },
+          {
+            "id": "revert-timer-activates",
+            "label": "Risky resolution change shows tabular-nums revert countdown",
+            "passed": false,
+            "detail": "visible=false, countdown=, tabular=false"
+          },
+          {
+            "id": "revert-restores-previous",
+            "label": "Revert restores previous committed setting",
+            "passed": false,
+            "detail": "active-preset after revert=\"4k\""
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": false,
+            "detail": "errors=2, warns=0"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/pause-settings-revert/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 816,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "pause-freezes-sim",
+            "label": "Opening pause freezes background simulation ticks",
+            "passed": true,
+            "detail": "tickA=3, tickB=3"
+          },
+          {
+            "id": "modal-aria-and-inert",
+            "label": "Pause modal sets aria-modal=true and background inert",
+            "passed": true,
+            "detail": "role=dialog, aria-modal=true, stage.inert=true"
+          },
+          {
+            "id": "focus-trap-and-restore",
+            "label": "Tab stays trapped in pause modal and Escape restores focus",
+            "passed": true,
+            "detail": "escapedModal=false, restoredToPauseBtn=true"
+          },
+          {
+            "id": "revert-timer-activates",
+            "label": "Risky resolution change shows tabular-nums revert countdown",
+            "passed": true,
+            "detail": "visible=true, countdown=10, tabular=true"
+          },
+          {
+            "id": "revert-restores-previous",
+            "label": "Revert restores previous committed setting",
+            "passed": true,
+            "detail": "active-preset after revert=\"1080p\""
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 1,
+        "legacyFindingsFixed": 2,
+        "beforeLines": 59,
+        "afterLines": 243,
+        "addedLines": 151,
+        "removedLines": 24
+      }
+    },
+    {
+      "id": "typewriter-dialogue",
+      "title": "Typewriter Dialogue & Branching Choices (`typewriter-dialogue`)",
+      "searchQuery": "typewriter dialogue branching choices skip to complete dynamic glyph reduced motion",
+      "targetGuides": [
+        "typewriter-dialogue-and-branching-choices",
+        "dynamic-input-glyph-swapping",
+        "hold-to-toggle-and-reduced-motion"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 4.65,
+        "topHits": [
+          {
+            "guideId": "typewriter-dialogue-and-branching-choices",
+            "category": "menus-flows",
+            "score": 0.036766
+          },
+          {
+            "guideId": "motion-juice",
+            "category": "motion-juice",
+            "score": 0.029691
+          },
+          {
+            "guideId": "hold-to-toggle-and-reduced-motion",
+            "category": "accessibility",
+            "score": 0.029364
+          },
+          {
+            "guideId": "accessibility",
+            "category": "accessibility",
+            "score": 0.028338
+          },
+          {
+            "guideId": "delayed-damage-health-bar",
+            "category": "hud",
+            "score": 0.027158
+          }
+        ],
+        "recallAt8": 0.6667,
+        "retrievedGuideIds": [
+          "typewriter-dialogue-and-branching-choices",
+          "motion-juice",
+          "hold-to-toggle-and-reduced-motion"
+        ],
+        "retrievedBytes": 21984
+      },
+      "baseline": {
+        "artifact": "evals/typewriter-dialogue/negative-demo.html",
+        "passedChecks": 0,
+        "totalChecks": 6,
+        "passRate": 0,
+        "allPassed": false,
+        "durationMs": 663,
+        "legacyScan": {
+          "error": 1,
+          "warn": 2,
+          "total": 3,
+          "ruleIds": [
+            "legacy-100vh-game-viewport",
+            "missing-focus-visible-game-menu",
+            "hardcoded-keyboard-prompt-strings"
+          ]
+        },
+        "checks": [
+          {
+            "id": "skip-to-complete-not-skip-line",
+            "label": "First Space press completes current line instead of skipping",
+            "passed": false,
+            "detail": "hasEnd=false, text=\"S\""
+          },
+          {
+            "id": "second-press-advances-to-choices",
+            "label": "Second Space press reveals branching choices",
+            "passed": false,
+            "detail": "choiceCount=0, visible=false"
+          },
+          {
+            "id": "branching-choice-keyboard-nav",
+            "label": "ArrowDown + Enter activates second dialogue branch",
+            "passed": false,
+            "detail": "lineId=\"\""
+          },
+          {
+            "id": "dynamic-glyph-prompt",
+            "label": "Prompt dynamically swaps keyboard/gamepad glyphs",
+            "passed": false,
+            "detail": "glyphSwapped=false"
+          },
+          {
+            "id": "reduced-motion-instant-reveal",
+            "label": "Reveals full dialogue instantly under prefers-reduced-motion",
+            "passed": false,
+            "detail": "instantFullReveal=false"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": false,
+            "detail": "errors=1, warns=2"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/typewriter-dialogue/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 685,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "skip-to-complete-not-skip-line",
+            "label": "First Space press completes current line instead of skipping",
+            "passed": true,
+            "detail": "hasEnd=true, text=\"The orbital relay wakes every forty cycles, yet its beacon s\""
+          },
+          {
+            "id": "second-press-advances-to-choices",
+            "label": "Second Space press reveals branching choices",
+            "passed": true,
+            "detail": "choiceCount=2, visible=true"
+          },
+          {
+            "id": "branching-choice-keyboard-nav",
+            "label": "ArrowDown + Enter activates second dialogue branch",
+            "passed": true,
+            "detail": "lineId=\"Node: guardian\""
+          },
+          {
+            "id": "dynamic-glyph-prompt",
+            "label": "Prompt dynamically swaps keyboard/gamepad glyphs",
+            "passed": true,
+            "detail": "glyphSwapped=true"
+          },
+          {
+            "id": "reduced-motion-instant-reveal",
+            "label": "Reveals full dialogue instantly under prefers-reduced-motion",
+            "passed": true,
+            "detail": "instantFullReveal=true"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 1,
+        "legacyFindingsFixed": 3,
+        "beforeLines": 60,
+        "afterLines": 285,
+        "addedLines": 182,
+        "removedLines": 28
+      }
+    },
+    {
+      "id": "mobile-touch-hud",
+      "title": "Mobile Landscape Touch HUD (`mobile-touch-hud`)",
+      "searchQuery": "virtual touch joystick buttons touch action none 100dvh safe area insets",
+      "targetGuides": [
+        "virtual-touch-joystick-and-buttons",
+        "tv-ultrawide-and-notch-safe-zones",
+        "hud"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 3.17,
+        "topHits": [
+          {
+            "guideId": "virtual-touch-joystick-and-buttons",
+            "category": "input-navigation",
+            "score": 0.037287
+          },
+          {
+            "guideId": "tv-ultrawide-and-notch-safe-zones",
+            "category": "layout-scaling",
+            "score": 0.031131
+          },
+          {
+            "guideId": "pointer-passthrough-hud-layer",
+            "category": "hud",
+            "score": 0.030004
+          },
+          {
+            "guideId": "input-navigation",
+            "category": "input-navigation",
+            "score": 0.029003
+          },
+          {
+            "guideId": "radial-action-wheel",
+            "category": "input-navigation",
+            "score": 0.02701
+          }
+        ],
+        "recallAt8": 0.6667,
+        "retrievedGuideIds": [
+          "virtual-touch-joystick-and-buttons",
+          "tv-ultrawide-and-notch-safe-zones",
+          "pointer-passthrough-hud-layer"
+        ],
+        "retrievedBytes": 25008
+      },
+      "baseline": {
+        "artifact": "evals/mobile-touch-hud/negative-demo.html",
+        "passedChecks": 0,
+        "totalChecks": 6,
+        "passRate": 0,
+        "allPassed": false,
+        "durationMs": 221,
+        "legacyScan": {
+          "error": 1,
+          "warn": 4,
+          "total": 5,
+          "ruleIds": [
+            "legacy-100vh-game-viewport",
+            "legacy-100vh-game-viewport",
+            "missing-safe-area-insets",
+            "missing-touch-action-none",
+            "unscaled-canvas-hidpi"
+          ]
+        },
+        "checks": [
+          {
+            "id": "dynamic-viewport-100dvh",
+            "label": "Game shell uses 100dvh dynamic viewport height",
+            "passed": false,
+            "detail": "uses100dvh=false"
+          },
+          {
+            "id": "touch-action-none-surface",
+            "label": "Virtual joystick and game canvas declare touch-action: none",
+            "passed": false,
+            "detail": "joystick=auto, canvas=auto"
+          },
+          {
+            "id": "minimum-touch-targets",
+            "label": "Touch action buttons meet >= 44x44px target size",
+            "passed": false,
+            "detail": "minSize=24x24px"
+          },
+          {
+            "id": "joystick-drag-and-deadzone",
+            "label": "Joystick filters 2px jitter in deadzone and outputs normalized drag",
+            "passed": false,
+            "detail": "deadzone=\"0.00, 0.00\", dragged=\"0.00, 0.00\""
+          },
+          {
+            "id": "safe-area-insets-present",
+            "label": "HUD declares env(safe-area-inset-*) padding",
+            "passed": false,
+            "detail": "hasSafeArea=false"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": false,
+            "detail": "errors=1, warns=4"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/mobile-touch-hud/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 308,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "dynamic-viewport-100dvh",
+            "label": "Game shell uses 100dvh dynamic viewport height",
+            "passed": true,
+            "detail": "uses100dvh=true"
+          },
+          {
+            "id": "touch-action-none-surface",
+            "label": "Virtual joystick and game canvas declare touch-action: none",
+            "passed": true,
+            "detail": "joystick=none, canvas=none"
+          },
+          {
+            "id": "minimum-touch-targets",
+            "label": "Touch action buttons meet >= 44x44px target size",
+            "passed": true,
+            "detail": "minSize=56x56px"
+          },
+          {
+            "id": "joystick-drag-and-deadzone",
+            "label": "Joystick filters 2px jitter in deadzone and outputs normalized drag",
+            "passed": true,
+            "detail": "deadzone=\"0.00, 0.00\", dragged=\"0.89, 0.00\""
+          },
+          {
+            "id": "safe-area-insets-present",
+            "label": "HUD declares env(safe-area-inset-*) padding",
+            "passed": true,
+            "detail": "hasSafeArea=true"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 1,
+        "legacyFindingsFixed": 5,
+        "beforeLines": 60,
+        "afterLines": 227,
+        "addedLines": 134,
+        "removedLines": 21
+      }
+    },
+    {
+      "id": "offscreen-objective-marker",
+      "title": "Offscreen Objective Marker (`offscreen-objective-marker`)",
+      "searchQuery": "world space markers offscreen indicators sixty fps dom hud translate3d",
+      "targetGuides": [
+        "world-space-markers-and-offscreen-indicators",
+        "sixty-fps-dom-hud-updates",
+        "compositor-only-hit-feedback-and-shake"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 7.76,
+        "topHits": [
+          {
+            "guideId": "hud",
+            "category": "hud",
+            "score": 0.039008
+          },
+          {
+            "guideId": "world-space-markers-and-offscreen-indicators",
+            "category": "hud",
+            "score": 0.037287
+          },
+          {
+            "guideId": "delayed-damage-health-bar",
+            "category": "hud",
+            "score": 0.03287
+          },
+          {
+            "guideId": "minimap-and-radar-layering",
+            "category": "hud",
+            "score": 0.03133
+          },
+          {
+            "guideId": "sixty-fps-dom-hud-updates",
+            "category": "hud",
+            "score": 0.030654
+          }
+        ],
+        "recallAt8": 1,
+        "retrievedGuideIds": [
+          "hud",
+          "world-space-markers-and-offscreen-indicators",
+          "delayed-damage-health-bar"
+        ],
+        "retrievedBytes": 26743
+      },
+      "baseline": {
+        "artifact": "evals/offscreen-objective-marker/negative-demo.html",
+        "passedChecks": 0,
+        "totalChecks": 6,
+        "passRate": 0,
+        "allPassed": false,
+        "durationMs": 391,
+        "legacyScan": {
+          "error": 2,
+          "warn": 1,
+          "total": 3,
+          "ruleIds": [
+            "legacy-100vh-game-viewport",
+            "non-composited-hud-animation",
+            "raf-dom-layout-thrash"
+          ]
+        },
+        "checks": [
+          {
+            "id": "compositor-translate3d-positioning",
+            "label": "Marker moves via transform instead of style.left/top",
+            "passed": false,
+            "detail": "left=\"640px\", top=\"360px\", transform=\"none\""
+          },
+          {
+            "id": "offscreen-edge-clamping",
+            "label": "Offscreen target clamps inside safe viewport perimeter",
+            "passed": false,
+            "detail": "data-offscreen=null, center=(989, 544)"
+          },
+          {
+            "id": "onscreen-unclamped-tracking",
+            "label": "Centered target reports data-offscreen=false near center",
+            "passed": false,
+            "detail": "onScreen.offscreen=null, centerX=436"
+          },
+          {
+            "id": "distance-counter-tabular-nums",
+            "label": "Distance readout uses tabular-nums",
+            "passed": false,
+            "detail": "fontVariantNumeric=normal"
+          },
+          {
+            "id": "no-raf-layout-thrash",
+            "label": "Zero raf-dom-layout-thrash findings",
+            "passed": false,
+            "detail": "rafLayoutThrash=true"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": false,
+            "detail": "errors=2, warns=1"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/offscreen-objective-marker/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 400,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "compositor-translate3d-positioning",
+            "label": "Marker moves via transform instead of style.left/top",
+            "passed": true,
+            "detail": "left=\"\", top=\"\", transform=\"matrix(1, 0, 0, 1, 640, 360)\""
+          },
+          {
+            "id": "offscreen-edge-clamping",
+            "label": "Offscreen target clamps inside safe viewport perimeter",
+            "passed": true,
+            "detail": "data-offscreen=true, center=(1224, 666)"
+          },
+          {
+            "id": "onscreen-unclamped-tracking",
+            "label": "Centered target reports data-offscreen=false near center",
+            "passed": true,
+            "detail": "onScreen.offscreen=false, centerX=640"
+          },
+          {
+            "id": "distance-counter-tabular-nums",
+            "label": "Distance readout uses tabular-nums",
+            "passed": true,
+            "detail": "fontVariantNumeric=tabular-nums"
+          },
+          {
+            "id": "no-raf-layout-thrash",
+            "label": "Zero raf-dom-layout-thrash findings",
+            "passed": true,
+            "detail": "rafLayoutThrash=false"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 1,
+        "legacyFindingsFixed": 3,
+        "beforeLines": 45,
+        "afterLines": 207,
+        "addedLines": 142,
+        "removedLines": 18
+      }
+    },
+    {
+      "id": "keybind-remapper",
+      "title": "Keybind Remapper with Conflict Check (`keybind-remapper`)",
+      "searchQuery": "keybinding remapper conflict check escape cancel dynamic glyph prompt",
+      "targetGuides": [
+        "keybinding-remapper-with-conflict-check",
+        "dynamic-input-glyph-swapping",
+        "pause-menu-state-and-focus-trap"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 5.06,
+        "topHits": [
+          {
+            "guideId": "keybinding-remapper-with-conflict-check",
+            "category": "menus-flows",
+            "score": 0.034287
+          },
+          {
+            "guideId": "dynamic-input-glyph-swapping",
+            "category": "input-navigation",
+            "score": 0.03159
+          },
+          {
+            "guideId": "input-navigation",
+            "category": "input-navigation",
+            "score": 0.027672
+          },
+          {
+            "guideId": "game-ui-timing-and-interruptibility",
+            "category": "motion-juice",
+            "score": 0.0256
+          },
+          {
+            "guideId": "sixty-fps-dom-hud-updates",
+            "category": "hud",
+            "score": 0.024737
+          }
+        ],
+        "recallAt8": 0.6667,
+        "retrievedGuideIds": [
+          "keybinding-remapper-with-conflict-check",
+          "dynamic-input-glyph-swapping",
+          "input-navigation"
+        ],
+        "retrievedBytes": 23302
+      },
+      "baseline": {
+        "artifact": "evals/keybind-remapper/negative-demo.html",
+        "passedChecks": 0,
+        "totalChecks": 6,
+        "passRate": 0,
+        "allPassed": false,
+        "durationMs": 500,
+        "legacyScan": {
+          "error": 1,
+          "warn": 1,
+          "total": 2,
+          "ruleIds": [
+            "missing-focus-visible-game-menu",
+            "hardcoded-keyboard-prompt-strings"
+          ]
+        },
+        "checks": [
+          {
+            "id": "capture-and-rebind-updates-prompt",
+            "label": "Rebinding Jump to K updates binding and live HUD prompt",
+            "passed": false,
+            "detail": "jump=\"k\", prompt=\"Press Space to Jump\""
+          },
+          {
+            "id": "escape-cancels-capture",
+            "label": "Pressing Escape cancels key capture and keeps previous bind",
+            "passed": false,
+            "detail": "jumpAfterEsc=\"Escape\""
+          },
+          {
+            "id": "conflict-detection-and-swap",
+            "label": "Binding colliding key surfaces conflict alert and swaps cleanly",
+            "passed": false,
+            "detail": "conflictVisible=false, bindings={\"jump\":\"Shift\",\"dash\":\"Shift\"}"
+          },
+          {
+            "id": "reset-defaults-restores",
+            "label": "Reset Defaults restores initial keybinds",
+            "passed": false,
+            "detail": "restoredDefault=false"
+          },
+          {
+            "id": "focus-visible-accessibility",
+            "label": "Keybind controls have focus-visible ring and aria-live status",
+            "passed": false,
+            "detail": "outline=3px none, hasLive=false"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": false,
+            "detail": "errors=1, warns=1"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/keybind-remapper/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 547,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "capture-and-rebind-updates-prompt",
+            "label": "Rebinding Jump to K updates binding and live HUD prompt",
+            "passed": true,
+            "detail": "jump=\"K\", prompt=\"HUD Preview: [K] Jump   [E] Interact\""
+          },
+          {
+            "id": "escape-cancels-capture",
+            "label": "Pressing Escape cancels key capture and keeps previous bind",
+            "passed": true,
+            "detail": "jumpAfterEsc=\"K\""
+          },
+          {
+            "id": "conflict-detection-and-swap",
+            "label": "Binding colliding key surfaces conflict alert and swaps cleanly",
+            "passed": true,
+            "detail": "conflictVisible=true, bindings={\"jump\":\"Shift\",\"dash\":\"K\",\"interact\":\"E\",\"parry\":\"Q\"}"
+          },
+          {
+            "id": "reset-defaults-restores",
+            "label": "Reset Defaults restores initial keybinds",
+            "passed": true,
+            "detail": "restoredDefault=true"
+          },
+          {
+            "id": "focus-visible-accessibility",
+            "label": "Keybind controls have focus-visible ring and aria-live status",
+            "passed": true,
+            "detail": "outline=3px solid, hasLive=true"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 1,
+        "legacyFindingsFixed": 2,
+        "beforeLines": 34,
+        "afterLines": 226,
+        "addedLines": 152,
+        "removedLines": 16
+      }
+    },
+    {
+      "id": "directional-subtitles",
+      "title": "Directional Subtitles & Captions (`directional-subtitles`)",
+      "searchQuery": "directional subtitles captions ui scale high contrast mode xag",
+      "targetGuides": [
+        "directional-subtitles-and-captions",
+        "ui-scale-and-high-contrast-mode",
+        "accessibility"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 3.73,
+        "topHits": [
+          {
+            "guideId": "directional-subtitles-and-captions",
+            "category": "accessibility",
+            "score": 0.036766
+          },
+          {
+            "guideId": "accessibility",
+            "category": "accessibility",
+            "score": 0.033398
+          },
+          {
+            "guideId": "ui-scale-and-high-contrast-mode",
+            "category": "accessibility",
+            "score": 0.03054
+          },
+          {
+            "guideId": "ten-foot-and-handheld-typography",
+            "category": "layout-scaling",
+            "score": 0.029125
+          },
+          {
+            "guideId": "settings-screen-with-revert-timer",
+            "category": "menus-flows",
+            "score": 0.025453
+          }
+        ],
+        "recallAt8": 1,
+        "retrievedGuideIds": [
+          "directional-subtitles-and-captions",
+          "accessibility",
+          "ui-scale-and-high-contrast-mode"
+        ],
+        "retrievedBytes": 19473
+      },
+      "baseline": {
+        "artifact": "evals/directional-subtitles/negative-demo.html",
+        "passedChecks": 1,
+        "totalChecks": 6,
+        "passRate": 0.1667,
+        "allPassed": false,
+        "durationMs": 441,
+        "legacyScan": {
+          "error": 0,
+          "warn": 2,
+          "total": 2,
+          "ruleIds": [
+            "legacy-100vh-game-viewport",
+            "missing-safe-area-insets"
+          ]
+        },
+        "checks": [
+          {
+            "id": "speaker-label-and-direction",
+            "label": "Caption shows speaker prefix and directional indicator",
+            "passed": false,
+            "detail": "dir=\"\", speaker=\"\""
+          },
+          {
+            "id": "contrast-ratio-wcag",
+            "label": "Subtitle foreground vs backdrop plate contrast >= 4.5:1",
+            "passed": false,
+            "detail": "contrastRatio=1.14:1 (plate alpha=0.15)"
+          },
+          {
+            "id": "font-scale-controls",
+            "label": "Subtitle font scale control increases font size >= 1.4x",
+            "passed": false,
+            "detail": "base=12px, scaled=12px"
+          },
+          {
+            "id": "opaque-backdrop-toggle",
+            "label": "Subtitle backdrop plate maintains >= 0.85 opacity",
+            "passed": false,
+            "detail": "plateAlpha=0.15"
+          },
+          {
+            "id": "aria-live-and-safe-area",
+            "label": "Caption dock uses aria-live=polite and safe-area-inset",
+            "passed": false,
+            "detail": "aria-live=\"\", hasSafeArea=false"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=2"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/directional-subtitles/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 591,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "speaker-label-and-direction",
+            "label": "Caption shows speaker prefix and directional indicator",
+            "passed": true,
+            "detail": "dir=\"Right ▶\", speaker=\"[Commander]\""
+          },
+          {
+            "id": "contrast-ratio-wcag",
+            "label": "Subtitle foreground vs backdrop plate contrast >= 4.5:1",
+            "passed": true,
+            "detail": "contrastRatio=15.81:1 (plate alpha=0.92)"
+          },
+          {
+            "id": "font-scale-controls",
+            "label": "Subtitle font scale control increases font size >= 1.4x",
+            "passed": true,
+            "detail": "base=16px, scaled=24px"
+          },
+          {
+            "id": "opaque-backdrop-toggle",
+            "label": "Subtitle backdrop plate maintains >= 0.85 opacity",
+            "passed": true,
+            "detail": "plateAlpha=0.92"
+          },
+          {
+            "id": "aria-live-and-safe-area",
+            "label": "Caption dock uses aria-live=polite and safe-area-inset",
+            "passed": true,
+            "detail": "aria-live=\"polite\", hasSafeArea=true"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 0.8333,
+        "legacyFindingsFixed": 2,
+        "beforeLines": 44,
+        "afterLines": 149,
+        "addedLines": 89,
+        "removedLines": 13
+      }
+    },
+    {
+      "id": "colorblind-minimap",
+      "title": "Colorblind-Safe HiDPI Minimap (`colorblind-minimap`)",
+      "searchQuery": "colorblind safe status encoding minimap radar hidpi canvas rendering",
+      "targetGuides": [
+        "colorblind-safe-status-encoding",
+        "minimap-and-radar-layering",
+        "hidpi-canvas-hud-rendering"
+      ],
+      "cliGuidance": {
+        "searchElapsedMs": 3.99,
+        "topHits": [
+          {
+            "guideId": "minimap-and-radar-layering",
+            "category": "hud",
+            "score": 0.037022
+          },
+          {
+            "guideId": "colorblind-safe-status-encoding",
+            "category": "accessibility",
+            "score": 0.034618
+          },
+          {
+            "guideId": "hidpi-canvas-hud-rendering",
+            "category": "hud",
+            "score": 0.033583
+          },
+          {
+            "guideId": "accessibility",
+            "category": "accessibility",
+            "score": 0.026983
+          },
+          {
+            "guideId": "hud",
+            "category": "hud",
+            "score": 0.025364
+          }
+        ],
+        "recallAt8": 1,
+        "retrievedGuideIds": [
+          "minimap-and-radar-layering",
+          "colorblind-safe-status-encoding",
+          "hidpi-canvas-hud-rendering"
+        ],
+        "retrievedBytes": 24215
+      },
+      "baseline": {
+        "artifact": "evals/colorblind-minimap/negative-demo.html",
+        "passedChecks": 1,
+        "totalChecks": 6,
+        "passRate": 0.1667,
+        "allPassed": false,
+        "durationMs": 151,
+        "legacyScan": {
+          "error": 0,
+          "warn": 6,
+          "total": 6,
+          "ruleIds": [
+            "legacy-100vh-game-viewport",
+            "missing-safe-area-insets",
+            "color-only-status-indicator",
+            "color-only-status-indicator",
+            "unscaled-canvas-hidpi",
+            "color-only-status-indicator"
+          ]
+        },
+        "checks": [
+          {
+            "id": "hidpi-canvas-backing-store",
+            "label": "Canvas backing buffer scales by devicePixelRatio (2x)",
+            "passed": false,
+            "detail": "width=220, clientWidth=220, dpr=2"
+          },
+          {
+            "id": "distinct-entity-shapes",
+            "label": "Minimap entities encode distinct geometric shapes",
+            "passed": false,
+            "detail": "shapes=[]"
+          },
+          {
+            "id": "legend-no-color-only",
+            "label": "Legend pairs SVG shapes with labels and passes color-only scan",
+            "passed": false,
+            "detail": "validLegendItems=0, colorOnlyFinding=true"
+          },
+          {
+            "id": "palette-and-cvd-preview",
+            "label": "Colorblind palette selector updates encoding colors",
+            "passed": false,
+            "detail": "paletteChanged=false"
+          },
+          {
+            "id": "safe-area-corner-framing",
+            "label": "Minimap dock applies safe-area-inset corner margin",
+            "passed": false,
+            "detail": "hasSafeArea=false"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=6"
+          }
+        ]
+      },
+      "guided": {
+        "artifact": "evals/colorblind-minimap/demo.html",
+        "passedChecks": 6,
+        "totalChecks": 6,
+        "passRate": 1,
+        "allPassed": true,
+        "durationMs": 171,
+        "legacyScan": {
+          "error": 0,
+          "warn": 0,
+          "total": 0,
+          "ruleIds": []
+        },
+        "checks": [
+          {
+            "id": "hidpi-canvas-backing-store",
+            "label": "Canvas backing buffer scales by devicePixelRatio (2x)",
+            "passed": true,
+            "detail": "width=436, clientWidth=218, dpr=2"
+          },
+          {
+            "id": "distinct-entity-shapes",
+            "label": "Minimap entities encode distinct geometric shapes",
+            "passed": true,
+            "detail": "shapes=[arrow, triangle, square, diamond]"
+          },
+          {
+            "id": "legend-no-color-only",
+            "label": "Legend pairs SVG shapes with labels and passes color-only scan",
+            "passed": true,
+            "detail": "validLegendItems=4, colorOnlyFinding=false"
+          },
+          {
+            "id": "palette-and-cvd-preview",
+            "label": "Colorblind palette selector updates encoding colors",
+            "passed": true,
+            "detail": "paletteChanged=true"
+          },
+          {
+            "id": "safe-area-corner-framing",
+            "label": "Minimap dock applies safe-area-inset corner margin",
+            "passed": true,
+            "detail": "hasSafeArea=true"
+          },
+          {
+            "id": "zero-legacy-scan-errors",
+            "label": "Zero legacy-scan error findings",
+            "passed": true,
+            "detail": "errors=0, warns=0"
+          }
+        ]
+      },
+      "delta": {
+        "checkPassRateGain": 0.8333,
+        "legacyFindingsFixed": 6,
+        "beforeLines": 42,
+        "afterLines": 195,
+        "addedLines": 136,
+        "removedLines": 18
+      }
+    }
+  ]
+}

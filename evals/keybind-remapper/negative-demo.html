@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Keybind Remapper — Unguided Baseline</title>
+    <style>
+      body { margin: 0; background: #0b1020; color: #fff; font-family: sans-serif; padding: 24px; }
+      .bind-row { display: flex; justify-content: space-between; width: 320px; margin-bottom: 8px; }
+      button { outline: none; }
+    </style>
+  </head>
+  <body>
+    <div id="bind-list">
+      <div class="bind-row"><span>Jump</span><button id="bind-jump" type="button">Space</button></div>
+      <div class="bind-row"><span>Dash</span><button id="bind-dash" type="button">Shift</button></div>
+    </div>
+    <div id="live-prompt">Press Space to Jump</div>
+    <script>
+      let activeBtn = null;
+      const bindings = { jump: "Space", dash: "Shift" };
+      document.getElementById("bind-jump").addEventListener("click", (e) => { activeBtn = "jump"; e.target.textContent = "..."; });
+      document.getElementById("bind-dash").addEventListener("click", (e) => { activeBtn = "dash"; e.target.textContent = "..."; });
+      window.addEventListener("keydown", (e) => {
+        if (!activeBtn) return;
+        bindings[activeBtn] = e.key;
+        document.getElementById(`bind-${activeBtn}`).textContent = e.key;
+        activeBtn = null;
+      });
+      window.__getBindings = () => ({ ...bindings });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Dynamic Input Prompt & Glyph Swapping</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; font-family: system-ui, sans-serif; background: #0b0f17; color: #f8fafc; display: grid; place-items: center; padding: 24px; }
+    .panel { width: min(640px, 100%); background: #111827; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 20px; display: grid; gap: 18px; }
+    .prompt-bar { display: flex; gap: 18px; flex-wrap: wrap; padding: 14px; background: #020617; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14); }
+    .prompt-item { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+    .glyph-slot { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; }
+    .glyph-keycap { padding: 3px 8px; border-radius: 5px; background: #1e293b; border: 1px solid #94a3b8; box-shadow: 0 2px 0 #475569; font-family: ui-monospace, monospace; font-size: 0.8rem; }
+    .glyph-pad { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 0.85rem; font-weight: 800; border: 2px solid currentColor; background: #0f172a; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); background: #1e293b; color: #f8fafc; font-weight: 600; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div>
+      <h1 style="margin:0 0 6px;font-size:1.2rem;">Dynamic Input Glyph Swapping</h1>
+      <p style="margin:0;color:#94a3b8;font-size:0.9rem;">Press a key, move mouse, tap touch, or press a button below (or on a real gamepad) to see prompts swap cleanly.</p>
+    </div>
+    <div class="prompt-bar" role="status">
+      <span class="prompt-item"><span class="glyph-slot" data-action="confirm"></span><span>Confirm</span></span>
+      <span class="prompt-item"><span class="glyph-slot" data-action="cancel"></span><span>Back</span></span>
+      <span class="prompt-item"><span class="glyph-slot" data-action="interact"></span><span>Interact</span></span>
+      <span class="prompt-item"><span class="glyph-slot" data-action="dodge"></span><span>Dodge</span></span>
+    </div>
+    <div class="controls">
+      <button type="button" data-sim="kbm">Simulate KBM</button>
+      <button type="button" data-sim="xbox">Simulate Xbox</button>
+      <button type="button" data-sim="playstation">Simulate PlayStation</button>
+      <button type="button" data-sim="nintendo">Simulate Switch</button>
+      <button type="button" data-sim="touch">Simulate Touch</button>
+    </div>
+    <div id="active-label" style="font-size:0.85rem;color:#38bdf8;">Active family: kbm</div>
+  </main>
+  <script>
+    const GLYPHS = {
+      confirm:     { kbm: { label: "Enter", kind: "key" }, xbox: { label: "A", color: "#22c55e" }, playstation: { label: "✕", color: "#60a5fa" }, nintendo: { label: "A", color: "#ef4444" }, touch: { label: "Tap", kind: "key" } },
+      cancel:      { kbm: { label: "Esc",   kind: "key" }, xbox: { label: "B", color: "#ef4444" }, playstation: { label: "◯", color: "#fb7185" }, nintendo: { label: "B", color: "#facc15" }, touch: { label: "Back", kind: "key" } },
+      interact:    { kbm: { label: "E",     kind: "key" }, xbox: { label: "X", color: "#38bdf8" }, playstation: { label: "☐", color: "#e879f9" }, nintendo: { label: "Y", color: "#22c55e" }, touch: { label: "Use", kind: "key" } },
+      dodge:       { kbm: { label: "Shift", kind: "key" }, xbox: { label: "RB", color: "#cbd5e1" }, playstation: { label: "R1", color: "#cbd5e1" }, nintendo: { label: "R", color: "#cbd5e1" }, touch: { label: "Dash", kind: "key" } },
+    };
+
+    const activeLabel = document.getElementById("active-label");
+    function setFamily(family) {
+      activeLabel.textContent = `Active family: ${family}`;
+      for (const slot of document.querySelectorAll("[data-action]")) {
+        const spec = GLYPHS[slot.dataset.action]?.[family];
+        if (!spec) continue;
+        if (spec.kind === "key") {
+          slot.innerHTML = `<kbd class="glyph-keycap"></kbd>`;
+          slot.firstChild.textContent = spec.label;
+        } else {
+          slot.innerHTML = `<span class="glyph-pad"></span>`;
+          slot.firstChild.textContent = spec.label;
+          slot.firstChild.style.color = spec.color;
+        }
+      }
+    }
+
+    document.querySelector(".controls").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sim]");
+      if (btn) setFamily(btn.dataset.sim);
+    });
+    window.addEventListener("keydown", () => setFamily("kbm"));
+    window.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("[data-sim]")) return;
+      setFamily(e.pointerType === "touch" ? "touch" : "kbm");
+    });
+
+    function detectFamily(id = "") {
+      const s = id.toLowerCase();
+      if (s.includes("054c") || s.includes("dualsense") || s.includes("dualshock")) return "playstation";
+      if (s.includes("057e") || s.includes("nintendo") || s.includes("joy-con")) return "nintendo";
+      return "xbox";
+    }
+    function poll() {
+      const pad = (navigator.getGamepads?.() ?? []).find((p) => p && p.connected);
+      if (pad && pad.buttons.some((b) => b.pressed)) setFamily(detectFamily(pad.id));
+      requestAnimationFrame(poll);
+    }
+    setFamily("kbm");
+    requestAnimationFrame(poll);
+  </script>
+</body>
+</html>

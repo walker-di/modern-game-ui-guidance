@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offscreen Objective Marker — Modern Guided</title>
+    <style>
+      :root {
+        --safe-margin: 56px;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        background: #070b14;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      #world-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      .hud-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right));
+      }
+      .controls-bar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        pointer-events: auto;
+        width: fit-content;
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 8px 12px;
+      }
+      .cam-btn {
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 13px;
+        cursor: pointer;
+        transition: background 90ms ease-out;
+      }
+      .cam-btn:focus-visible {
+        outline: 3px solid #facc15;
+        outline-offset: 2px;
+      }
+      .objective-marker {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 84px;
+        margin-left: -42px;
+        margin-top: -28px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        will-change: transform;
+        pointer-events: none;
+      }
+      .marker-diamond {
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        background: #facc15;
+        color: #090d16;
+        border-radius: 6px;
+        font-weight: 800;
+        font-size: 12px;
+        box-shadow: 0 2px 10px rgba(250, 204, 21, 0.45);
+      }
+      .marker-arrow {
+        width: 0;
+        height: 0;
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-bottom: 10px solid #facc15;
+        opacity: 0;
+        transform-origin: center center;
+      }
+      .objective-marker[data-offscreen="true"] .marker-arrow {
+        opacity: 1;
+      }
+      .marker-distance {
+        font-size: 12px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        background: rgba(15, 23, 42, 0.9);
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid #475569;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .cam-btn { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="world-canvas"></canvas>
+    <div class="hud-layer">
+      <div class="controls-bar">
+        <button id="btn-center" class="cam-btn" type="button">Center Target</button>
+        <button id="btn-pan-far" class="cam-btn" type="button">Pan Away (Offscreen)</button>
+        <span style="font-size:12px;color:#94a3b8;">Camera: <span id="cam-pos" style="font-variant-numeric:tabular-nums;">0, 0</span></span>
+      </div>
+      <div id="objective-marker" class="objective-marker" data-offscreen="false">
+        <div id="marker-arrow" class="marker-arrow"></div>
+        <div class="marker-diamond">◆</div>
+        <span id="marker-distance" class="marker-distance">0m</span>
+      </div>
+    </div>
+    <script>
+      const canvas = document.getElementById("world-canvas");
+      const ctx = canvas.getContext("2d");
+      const marker = document.getElementById("objective-marker");
+      const arrow = document.getElementById("marker-arrow");
+      const distEl = document.getElementById("marker-distance");
+      const camPosEl = document.getElementById("cam-pos");
+
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      const targetWorld = { x: 0, y: 0 };
+      const camera = { x: 0, y: 0 };
+
+      function syncViewport() {
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      syncViewport();
+      let resizeRaf = 0;
+      window.addEventListener("resize", () => {
+        if (resizeRaf) return;
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          syncViewport();
+        });
+      });
+
+      function updateMarker() {
+        const dx = targetWorld.x - camera.x;
+        const dy = targetWorld.y - camera.y;
+        const screenX = viewW / 2 + dx;
+        const screenY = viewH / 2 + dy;
+        const margin = 56;
+
+        const offscreen =
+          screenX < margin ||
+          screenX > viewW - margin ||
+          screenY < margin ||
+          screenY > viewH - margin;
+
+        const clampedX = Math.max(margin, Math.min(viewW - margin, screenX));
+        const clampedY = Math.max(margin, Math.min(viewH - margin, screenY));
+        const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        const distMeters = Math.round(Math.hypot(dx, dy) / 10);
+
+        marker.dataset.offscreen = offscreen ? "true" : "false";
+        marker.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0)`;
+        arrow.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
+        distEl.textContent = `${distMeters}m`;
+        camPosEl.textContent = `${Math.round(camera.x)}, ${Math.round(camera.y)}`;
+      }
+
+      function setCamera(x, y) {
+        camera.x = x;
+        camera.y = y;
+        updateMarker();
+      }
+      window.__setCamera = setCamera;
+
+      document.getElementById("btn-center").addEventListener("click", () => setCamera(0, 0));
+      document.getElementById("btn-pan-far").addEventListener("click", () => setCamera(-1600, -900));
+
+      function tick() {
+        ctx.fillStyle = "#070b14";
+        ctx.fillRect(0, 0, viewW, viewH);
+        const beaconX = viewW / 2 + (targetWorld.x - camera.x);
+        const beaconY = viewH / 2 + (targetWorld.y - camera.y);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
+        ctx.beginPath();
+        ctx.arc(beaconX, beaconY, 26, 0, Math.PI * 2);
+        ctx.stroke();
+        updateMarker();
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>

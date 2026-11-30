@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: World-Space Markers & Offscreen Indicators</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; background: #090e1a; color: #f8fafc; }
+    #view { display: block; width: 100%; height: 100dvh; touch-action: none; }
+    .marker-layer { position: fixed; inset: 0; pointer-events: none; contain: layout size style; }
+    .marker {
+      position: absolute;
+      top: 0; left: 0;
+      width: 48px; height: 48px;
+      margin: -24px 0 0 -24px;
+      display: grid;
+      place-items: center;
+      will-change: transform;
+    }
+    .marker__badge {
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #facc15;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .marker__arrow {
+      position: absolute;
+      width: 11px;
+      height: 11px;
+      border-top: 3px solid #facc15;
+      border-right: 3px solid #facc15;
+      opacity: 0;
+    }
+    .marker[data-offscreen="true"] .marker__arrow { opacity: 1; }
+    .info {
+      position: fixed;
+      top: 14px; left: 14px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div class="marker-layer" id="markers"></div>
+  <div class="info">Move mouse or use <strong>Left / Right</strong> arrows to rotate camera yaw. Behind-camera targets clamp cleanly to safe edges.</div>
+  <script>
+    const canvas = document.getElementById("view");
+    const ctx = canvas.getContext("2d");
+    const layer = document.getElementById("markers");
+
+    const targets = [
+      { id: "OBJ A", color: "#facc15", x: 0, y: 0, z: 22 },
+      { id: "ALLY", color: "#38bdf8", x: 18, y: 1.5, z: -12 },
+      { id: "BOSS", color: "#fb7185", x: -20, y: 0, z: -14 },
+    ];
+
+    const pool = targets.map((t) => {
+      const el = document.createElement("div");
+      el.className = "marker";
+      el.innerHTML = `<div class="marker__arrow"></div><div class="marker__badge">${t.id} <span>0m</span></div>`;
+      el.querySelector(".marker__badge").style.borderColor = t.color;
+      el.querySelector(".marker__arrow").style.borderColor = t.color;
+      layer.appendChild(el);
+      return {
+        target: t,
+        el,
+        arrow: el.querySelector(".marker__arrow"),
+        dist: el.querySelector("span"),
+      };
+    });
+
+    const cam = { x: 0, y: 0, z: 0, yaw: 0, fovRad: (65 * Math.PI) / 180 };
+    const keys = { left: false, right: false };
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      cam.yaw = ((e.clientX / Math.max(1, canvas.clientWidth)) - 0.5) * Math.PI * 2;
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    new ResizeObserver(resize).observe(canvas);
+
+    function project(pos, w, h, safe = 54) {
+      const dx = pos.x - cam.x;
+      const dy = pos.y - cam.y;
+      const dz = pos.z - cam.z;
+      const cos = Math.cos(cam.yaw);
+      const sin = Math.sin(cam.yaw);
+      const camX = dx * cos - dz * sin;
+      const camZ = dx * sin + dz * cos;
+      const halfW = w * 0.5;
+      const halfH = h * 0.5;
+      const focal = halfH / Math.tan(cam.fovRad * 0.5);
+      const behind = camZ <= 0.05;
+      const denom = Math.max(0.05, Math.abs(camZ));
+      let sx = halfW + (camX / denom) * focal;
+      let sy = halfH - (dy / denom) * focal;
+      if (behind) {
+        const vx = sx - halfW;
+        const vy = sy - halfH;
+        const len = Math.hypot(vx, vy) || 1;
+        sx = halfW - (vx / len) * Math.max(w, h);
+        sy = halfH + Math.abs(vy / len) * Math.max(w, h);
+      }
+      const offscreen = behind || sx < safe || sx > w - safe || sy < safe || sy > h - safe;
+      let cx = sx;
+      let cy = sy;
+      if (offscreen) {
+        const vx = sx - halfW;
+        const vy = sy - halfH;
+        const tx = vx !== 0 ? ((vx > 0 ? w - safe : safe) - halfW) / vx : Infinity;
+        const ty = vy !== 0 ? ((vy > 0 ? h - safe : safe) - halfH) / vy : Infinity;
+        const t = Math.min(Math.abs(tx), Math.abs(ty));
+        cx = halfW + vx * t;
+        cy = halfH + vy * t;
+      }
+      return { x: cx, y: cy, offscreen, angle: Math.atan2(cy - halfH, cx - halfW), dist: Math.hypot(dx, dy, dz) };
+    }
+
+    function loop() {
+      if (keys.left) cam.yaw -= 0.04;
+      if (keys.right) cam.yaw += 0.04;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+      ctx.strokeRect(54, 54, Math.max(0, w - 108), Math.max(0, h - 108));
+
+      for (const item of pool) {
+        const p = project(item.target, w, h);
+        item.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+        item.el.dataset.offscreen = String(p.offscreen);
+        item.dist.textContent = `${Math.round(p.dist)}m`;
+        if (p.offscreen) {
+          const deg = (p.angle * 180) / Math.PI + 45;
+          item.arrow.style.transform = `translate3d(${(Math.cos(p.angle) * 26).toFixed(1)}px, ${(Math.sin(p.angle) * 26).toFixed(1)}px, 0) rotate(${deg.toFixed(1)}deg)`;
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

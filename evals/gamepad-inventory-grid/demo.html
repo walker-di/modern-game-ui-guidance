@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gamepad Inventory Grid — Modern Guided</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        background: #0b1020;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+        display: grid;
+        place-items: center;
+      }
+      .inv-shell {
+        display: grid;
+        grid-template-columns: 1fr 290px;
+        gap: 20px;
+        padding: 20px;
+        background: #111827;
+        border: 1px solid #334155;
+        border-radius: 14px;
+        width: min(740px, 94vw);
+      }
+      .inv-title {
+        margin: 0 0 12px;
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .inv-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(72px, 1fr));
+        gap: 10px;
+      }
+      .inv-slot {
+        position: relative;
+        height: 76px;
+        background: #1e293b;
+        border: 2px solid #334155;
+        border-radius: 10px;
+        color: #f8fafc;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 12px;
+        outline: none;
+        transition: transform 95ms cubic-bezier(0.2, 0.9, 0.3, 1), border-color 95ms ease-out;
+      }
+      .inv-slot:hover {
+        border-color: #94a3b8;
+      }
+      .inv-slot:focus-visible {
+        outline: 3px solid #facc15;
+        outline-offset: 2px;
+        border-color: #facc15;
+        transform: scale(1.04);
+      }
+      .inv-slot[aria-selected="true"] {
+        background: #1d3557;
+        border-color: #38bdf8;
+      }
+      .inv-badge {
+        font-size: 10px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #0f172a;
+        color: #38bdf8;
+        font-variant-numeric: tabular-nums;
+      }
+      .compare-panel {
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .stat-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .delta-pos { color: #4ade80; font-weight: 700; }
+      .delta-neg { color: #f87171; font-weight: 700; }
+      .delta-eq { color: #94a3b8; }
+      @media (prefers-reduced-motion: reduce) {
+        .inv-slot { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="inv-shell">
+      <section>
+        <h1 class="inv-title">Armory Grid (Arrow Keys / D-Pad + Enter)</h1>
+        <div id="inv-grid" class="inv-grid" role="grid" aria-label="Weapon inventory"></div>
+      </section>
+      <aside id="compare-panel" class="compare-panel" aria-live="polite">
+        <div style="font-size:11px;text-transform:uppercase;color:#94a3b8;">Comparison vs Equipped</div>
+        <h2 id="item-name" style="margin:0;font-size:18px;">Iron Sabre</h2>
+        <div id="item-rarity" style="font-size:12px;color:#38bdf8;">Common</div>
+        <div class="stat-row"><span>Attack</span><span id="stat-atk">32 (+0)</span></div>
+        <div class="stat-row"><span>Crit %</span><span id="stat-crit">10 (+0)</span></div>
+        <div class="stat-row"><span>Weight</span><span id="stat-weight">4 (+0)</span></div>
+        <div id="equipped-label" style="margin-top:auto;font-size:12px;color:#cbd5e1;">Equipped: Iron Sabre</div>
+      </aside>
+    </main>
+    <script>
+      const items = [
+        { name: "Iron Sabre", rarity: "Common", atk: 32, crit: 10, weight: 4 },
+        { name: "Solar Glaive", rarity: "Rare", atk: 46, crit: 14, weight: 6 },
+        { name: "Twin Fang", rarity: "Epic", atk: 41, crit: 24, weight: 3 },
+        { name: "Frost Pike", rarity: "Rare", atk: 44, crit: 12, weight: 7 },
+        { name: "Ash Cleaver", rarity: "Uncommon", atk: 38, crit: 8, weight: 8 },
+        { name: "Volt Edge", rarity: "Epic", atk: 52, crit: 18, weight: 4 },
+        { name: "Oak Wand", rarity: "Common", atk: 24, crit: 15, weight: 2 },
+        { name: "Dusk Hammer", rarity: "Legendary", atk: 68, crit: 9, weight: 11 },
+        { name: "Gale Dagger", rarity: "Uncommon", atk: 29, crit: 28, weight: 2 },
+        { name: "Runic Lance", rarity: "Rare", atk: 49, crit: 11, weight: 6 },
+        { name: "Cinder Axe", rarity: "Epic", atk: 55, crit: 13, weight: 9 },
+        { name: "Starlight Bow", rarity: "Legendary", atk: 61, crit: 26, weight: 3 },
+        { name: "Bronze Dirk", rarity: "Common", atk: 26, crit: 12, weight: 2 },
+        { name: "Storm Halberd", rarity: "Rare", atk: 51, crit: 10, weight: 8 },
+        { name: "Void Katana", rarity: "Legendary", atk: 64, crit: 30, weight: 4 },
+        { name: "Guard Mace", rarity: "Common", atk: 35, crit: 6, weight: 7 },
+      ];
+
+      const COLS = 4;
+      const grid = document.getElementById("inv-grid");
+      const itemNameEl = document.getElementById("item-name");
+      const itemRarityEl = document.getElementById("item-rarity");
+      const statAtkEl = document.getElementById("stat-atk");
+      const statCritEl = document.getElementById("stat-crit");
+      const statWeightEl = document.getElementById("stat-weight");
+      const equippedLabelEl = document.getElementById("equipped-label");
+
+      let focusedIdx = 0;
+      let equippedIdx = 0;
+      const buttons = [];
+
+      function formatDelta(val, base, lowerIsBetter = false) {
+        const diff = val - base;
+        const sign = diff > 0 ? `+${diff}` : String(diff);
+        const good = lowerIsBetter ? diff < 0 : diff > 0;
+        const bad = lowerIsBetter ? diff > 0 : diff < 0;
+        const cls = good ? "delta-pos" : bad ? "delta-neg" : "delta-eq";
+        return `<span class="${cls}">${val} (${sign})</span>`;
+      }
+
+      function renderCompare(idx) {
+        const item = items[idx];
+        const eq = items[equippedIdx];
+        itemNameEl.textContent = item.name;
+        itemRarityEl.textContent = item.rarity;
+        statAtkEl.innerHTML = formatDelta(item.atk, eq.atk);
+        statCritEl.innerHTML = formatDelta(item.crit, eq.crit);
+        statWeightEl.innerHTML = formatDelta(item.weight, eq.weight, true);
+        equippedLabelEl.textContent = `Equipped: ${eq.name}`;
+      }
+
+      function setFocus(nextIdx) {
+        focusedIdx = (nextIdx + items.length) % items.length;
+        buttons.forEach((btn, i) => {
+          btn.tabIndex = i === focusedIdx ? 0 : -1;
+        });
+        buttons[focusedIdx].focus();
+        renderCompare(focusedIdx);
+      }
+
+      function equip(idx) {
+        equippedIdx = idx;
+        buttons.forEach((btn, i) => {
+          btn.setAttribute("aria-selected", i === equippedIdx ? "true" : "false");
+        });
+        renderCompare(idx);
+      }
+
+      items.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "inv-slot";
+        btn.setAttribute("role", "gridcell");
+        btn.setAttribute("aria-label", `${item.name}, ${item.rarity}, ATK ${item.atk}`);
+        btn.setAttribute("aria-selected", idx === equippedIdx ? "true" : "false");
+        btn.tabIndex = idx === 0 ? 0 : -1;
+        btn.innerHTML = `<span>${item.name.split(" ")[0]}</span><span class="inv-badge">ATK ${item.atk}</span>`;
+
+        btn.addEventListener("focus", () => {
+          focusedIdx = idx;
+          renderCompare(idx);
+        });
+        btn.addEventListener("click", () => {
+          setFocus(idx);
+          equip(idx);
+        });
+        btn.addEventListener("keydown", (e) => {
+          const row = Math.floor(idx / COLS);
+          const col = idx % COLS;
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            setFocus(row * COLS + ((col + 1) % COLS));
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            setFocus(row * COLS + ((col - 1 + COLS) % COLS));
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setFocus(((row + 1) % 4) * COLS + col);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setFocus(((row - 1 + 4) % 4) * COLS + col);
+          } else if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            equip(idx);
+          }
+        });
+        buttons.push(btn);
+        grid.appendChild(btn);
+      });
+
+      renderCompare(0);
+    </script>
+  </body>
+</html>

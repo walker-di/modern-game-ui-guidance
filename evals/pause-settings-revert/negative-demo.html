@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pause & Settings Revert — Unguided Baseline</title>
+    <style>
+      body { margin: 0; background: #0a0f1c; color: #fff; font-family: sans-serif; }
+      #game-stage { padding: 20px; display: flex; justify-content: space-between; }
+      .pause-modal {
+        position: fixed;
+        top: 80px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #1e293b;
+        padding: 20px;
+        border-radius: 8px;
+      }
+      .pause-modal[hidden] { display: none; }
+      button { outline: none; }
+    </style>
+  </head>
+  <body>
+    <main id="game-stage">
+      <div>Sim Tick: <span id="sim-tick">0</span> | Preset: <strong id="active-preset">1080p</strong></div>
+      <div>
+        <button id="bg-action-btn" type="button">Background Action</button>
+        <button id="pause-btn" type="button">Pause</button>
+      </div>
+    </main>
+    <div id="pause-modal" class="pause-modal" hidden>
+      <h3>Paused</h3>
+      <select id="resolution-select">
+        <option value="720p">720p</option>
+        <option value="1080p" selected>1080p</option>
+        <option value="4k">4k</option>
+      </select>
+      <button id="resume-btn" type="button">Resume</button>
+    </div>
+    <script>
+      let ticks = 0;
+      setInterval(() => {
+        ticks++;
+        document.getElementById("sim-tick").textContent = String(ticks);
+      }, 35);
+      const modal = document.getElementById("pause-modal");
+      document.getElementById("pause-btn").addEventListener("click", () => {
+        modal.hidden = false;
+      });
+      document.getElementById("resume-btn").addEventListener("click", () => {
+        modal.hidden = true;
+      });
+      document.getElementById("resolution-select").addEventListener("change", (e) => {
+        document.getElementById("active-preset").textContent = e.target.value;
+      });
+    </script>
+  </body>
+</html>

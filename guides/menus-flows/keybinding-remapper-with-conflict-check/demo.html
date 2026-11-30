@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Keybinding Remapper with Conflict Detection Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b101b;
+      --panel: #141c2e;
+      --row: #18233a;
+      --border: #2c3f63;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .remapper-card {
+      width: min(640px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .top-bar h1 { margin: 0; font-size: 20px; }
+
+    .status-banner {
+      min-height: 40px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0d1424;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-banner[data-tone="warn"] {
+      border-color: var(--warn);
+      color: #fde68a;
+    }
+
+    .status-banner[data-tone="error"] {
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    .bind-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bind-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--row);
+      border: 1px solid var(--border);
+    }
+
+    .bind-row[data-listening="true"] {
+      border-color: var(--accent);
+      background: #213152;
+    }
+
+    .action-label { font-weight: 600; font-size: 15px; }
+    .action-code { font-size: 12px; color: var(--muted); }
+
+    .btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1f2e4c;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      min-width: 112px;
+    }
+
+    .btn--clear { min-width: 72px; font-weight: 600; }
+
+    .btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn[data-listening="true"] {
+      background: #0369a1;
+      border-color: var(--accent);
+    }
+
+    .conflict-bar {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #271f0f;
+      border: 1px solid var(--warn);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .conflict-bar[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main class="remapper-card">
+    <div class="top-bar">
+      <h1>Keybindings</h1>
+      <button id="btn-reset" type="button" class="btn">Reset Defaults</button>
+    </div>
+
+    <div id="status-banner" class="status-banner" aria-live="assertive" data-tone="info">
+      <span id="status-text">Select any keybind button to rebind using physical key codes.</span>
+      <button id="btn-cancel-capture" type="button" class="btn btn--clear" hidden>Cancel</button>
+    </div>
+
+    <div id="bind-list" class="bind-list"></div>
+
+    <div id="conflict-bar" class="conflict-bar" hidden>
+      <span id="conflict-text"></span>
+      <div style="display:flex;gap:8px;">
+        <button id="btn-swap" type="button" class="btn">Swap Keys</button>
+        <button id="btn-overwrite" type="button" class="btn">Unbind Other</button>
+        <button id="btn-abort-conflict" type="button" class="btn btn--clear">Cancel</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const ACTIONS = [
+      { id: "moveUp", label: "Move Up", defaultCode: "KeyW" },
+      { id: "moveDown", label: "Move Down", defaultCode: "KeyS" },
+      { id: "jump", label: "Jump", defaultCode: "Space" },
+      { id: "dash", label: "Dash / Dodge", defaultCode: "ShiftLeft" },
+      { id: "interact", label: "Interact", defaultCode: "KeyE" }
+    ];
+
+    const RESERVED = new Set(["Escape", "MetaLeft", "MetaRight", "Tab", "F11", "F12"]);
+    const LABELS = {
+      Space: "Space",
+      ShiftLeft: "L-Shift",
+      ShiftRight: "R-Shift",
+      ControlLeft: "L-Ctrl",
+      Enter: "Enter",
+      ArrowUp: "↑",
+      ArrowDown: "↓",
+      ArrowLeft: "←",
+      ArrowRight: "→"
+    };
+
+    const bindings = Object.fromEntries(ACTIONS.map((a) => [a.id, a.defaultCode]));
+    let listeningId = null;
+    let pendingConflict = null;
+
+    const bindList = document.getElementById("bind-list");
+    const statusBanner = document.getElementById("status-banner");
+    const statusText = document.getElementById("status-text");
+    const btnCancelCapture = document.getElementById("btn-cancel-capture");
+    const btnReset = document.getElementById("btn-reset");
+    const conflictBar = document.getElementById("conflict-bar");
+    const conflictText = document.getElementById("conflict-text");
+    const btnSwap = document.getElementById("btn-swap");
+    const btnOverwrite = document.getElementById("btn-overwrite");
+    const btnAbortConflict = document.getElementById("btn-abort-conflict");
+
+    function formatCode(code) {
+      if (!code) return "Unbound";
+      if (LABELS[code]) return LABELS[code];
+      if (code.startsWith("Key")) return code.slice(3);
+      if (code.startsWith("Digit")) return code.slice(5);
+      return code;
+    }
+
+    function setStatus(message, tone = "info") {
+      statusText.textContent = message;
+      statusBanner.dataset.tone = tone;
+    }
+
+    function render() {
+      bindList.innerHTML = "";
+      for (const action of ACTIONS) {
+        const isListening = listeningId === action.id;
+        const code = bindings[action.id];
+        const row = document.createElement("div");
+        row.className = "bind-row";
+        row.dataset.listening = String(isListening);
+
+        row.innerHTML = `
+          <div>
+            <div class="action-label">${action.label}</div>
+            <div class="action-code">${code ?? "None"}</div>
+          </div>
+        `;
+
+        const bindBtn = document.createElement("button");
+        bindBtn.type = "button";
+        bindBtn.className = "btn";
+        bindBtn.dataset.listening = String(isListening);
+        bindBtn.textContent = isListening ? "Press a key..." : formatCode(code);
+        bindBtn.setAttribute("aria-label", `Rebind ${action.label}, current ${formatCode(code)}`);
+        bindBtn.addEventListener("click", () => startCapture(action.id));
+
+        const clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.className = "btn btn--clear";
+        clearBtn.textContent = "Clear";
+        clearBtn.disabled = !code;
+        clearBtn.addEventListener("click", () => {
+          bindings[action.id] = null;
+          setStatus(`Cleared binding for ${action.label}.`);
+          render();
+        });
+
+        row.append(bindBtn, clearBtn);
+        bindList.appendChild(row);
+      }
+      btnCancelCapture.hidden = listeningId === null;
+    }
+
+    function startCapture(actionId) {
+      pendingConflict = null;
+      conflictBar.hidden = true;
+      listeningId = actionId;
+      const action = ACTIONS.find((a) => a.id === actionId);
+      setStatus(`Listening for ${action.label}. Press Escape to cancel.`, "warn");
+      render();
+    }
+
+    function cancelCapture(msg = "Rebind cancelled.") {
+      listeningId = null;
+      setStatus(msg, "info");
+      render();
+    }
+
+    window.addEventListener("keydown", (event) => {
+      if (!listeningId) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (event.code === "Escape") {
+        cancelCapture("Rebind cancelled via Escape.");
+        return;
+      }
+      if (RESERVED.has(event.code)) {
+        setStatus(`"${event.code}" is reserved by the browser/system. Choose another key.`, "error");
+        return;
+      }
+
+      const targetAction = ACTIONS.find((a) => a.id === listeningId);
+      const conflictEntry = ACTIONS.find(
+        (a) => a.id !== listeningId && bindings[a.id] === event.code
+      );
+
+      if (conflictEntry) {
+        pendingConflict = {
+          targetId: listeningId,
+          conflictId: conflictEntry.id,
+          newCode: event.code
+        };
+        listeningId = null;
+        conflictText.textContent = `${formatCode(event.code)} is already bound to "${conflictEntry.label}".`;
+        conflictBar.hidden = false;
+        setStatus(`Conflict detected for ${targetAction.label}. Choose Swap or Unbind Other.`, "warn");
+        render();
+        btnSwap.focus({ preventScroll: true });
+        return;
+      }
+
+      bindings[listeningId] = event.code;
+      listeningId = null;
+      setStatus(`Bound ${targetAction.label} to ${formatCode(event.code)} (${event.code}).`);
+      render();
+    }, true);
+
+    btnCancelCapture.addEventListener("click", () => cancelCapture());
+
+    btnSwap.addEventListener("click", () => {
+      if (!pendingConflict) return;
+      const { targetId, conflictId, newCode } = pendingConflict;
+      const prevCode = bindings[targetId];
+      bindings[targetId] = newCode;
+      bindings[conflictId] = prevCode;
+      pendingConflict = null;
+      conflictBar.hidden = true;
+      setStatus(`Swapped ${formatCode(newCode)} and ${formatCode(prevCode)}.`);
+      render();
+    });
+
+    btnOverwrite.addEventListener("click", () => {
+      if (!pendingConflict) return;
+      const { targetId, conflictId, newCode } = pendingConflict;
+      bindings[targetId] = newCode;
+      bindings[conflictId] = null;
+      pendingConflict = null;
+      conflictBar.hidden = true;
+      setStatus(`Assigned ${formatCode(newCode)} and unbound the previous action.`);
+      render();
+    });
+
+    btnAbortConflict.addEventListener("click", () => {
+      pendingConflict = null;
+      conflictBar.hidden = true;
+      setStatus("Conflict resolution cancelled. Bindings unchanged.");
+    });
+
+    btnReset.addEventListener("click", () => {
+      listeningId = null;
+      pendingConflict = null;
+      conflictBar.hidden = true;
+      for (const a of ACTIONS) bindings[a.id] = a.defaultCode;
+      setStatus("All bindings reset to defaults.");
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

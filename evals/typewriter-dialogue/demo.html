@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Typewriter Dialogue — Modern Guided</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        background: #0b1020;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+        display: grid;
+        place-items: end center;
+        padding: 20px;
+        padding-bottom: max(24px, env(safe-area-inset-bottom));
+      }
+      .dialogue-box {
+        width: min(760px, 94vw);
+        background: rgba(15, 23, 42, 0.96);
+        border: 1px solid #475569;
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .dialogue-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .speaker-badge {
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #38bdf8;
+      }
+      .device-btn {
+        background: #1e293b;
+        color: #e2e8f0;
+        border: 1px solid #475569;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: background 90ms ease-out;
+      }
+      .device-btn:focus-visible, .choice-btn:focus-visible {
+        outline: 3px solid #facc15;
+        outline-offset: 2px;
+      }
+      .dialogue-text {
+        min-height: 54px;
+        font-size: 18px;
+        line-height: 1.5;
+        margin: 0;
+      }
+      .dialogue-word {
+        display: inline;
+        opacity: 0;
+        transition: opacity 70ms linear;
+      }
+      .dialogue-word.visible {
+        opacity: 1;
+      }
+      .choices {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .choices[hidden] { display: none; }
+      .choice-btn {
+        text-align: left;
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background 90ms ease-out, border-color 90ms ease-out;
+      }
+      .choice-btn:hover, .choice-btn:focus-visible {
+        background: #1d3557;
+        border-color: #facc15;
+      }
+      .prompt-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        color: #cbd5e1;
+      }
+      .glyph-pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: #334155;
+        color: #facc15;
+        font-weight: 700;
+        margin-right: 6px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dialogue-word, .device-btn, .choice-btn { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <section class="dialogue-box" aria-live="polite">
+      <div class="dialogue-head">
+        <span id="speaker-name" class="speaker-badge">Archivist Veyra</span>
+        <button id="toggle-device-btn" class="device-btn" type="button">Input: Keyboard</button>
+      </div>
+      <p id="dialogue-text" class="dialogue-text"></p>
+      <div id="choices-panel" class="choices" hidden></div>
+      <div class="prompt-footer">
+        <span id="advance-prompt"><span class="glyph-pill">[Space]</span><span id="prompt-action">Complete line</span></span>
+        <span id="line-id" style="font-size:12px;color:#94a3b8;">Line 1</span>
+      </div>
+    </section>
+    <script>
+      const nodes = {
+        start: {
+          speaker: "Archivist Veyra",
+          text: "The orbital relay wakes every forty cycles, yet its beacon stays silent until someone aligns the prism array.",
+          choices: [
+            { label: "Align the prism array now", next: "aligned" },
+            { label: "Ask about the relay guardian", next: "guardian" },
+          ],
+        },
+        aligned: {
+          speaker: "Archivist Veyra",
+          text: "Prism telemetry locked. Proceed to the upper spire before the storm front seals the bridge.",
+          choices: [],
+        },
+        guardian: {
+          speaker: "Archivist Veyra",
+          text: "The sentinel responds only to shield parries. Watch for its amber telegraph before striking.",
+          choices: [],
+        },
+      };
+
+      const textEl = document.getElementById("dialogue-text");
+      const speakerEl = document.getElementById("speaker-name");
+      const choicesEl = document.getElementById("choices-panel");
+      const promptEl = document.getElementById("advance-prompt");
+      const lineIdEl = document.getElementById("line-id");
+      const toggleDeviceBtn = document.getElementById("toggle-device-btn");
+
+      let activeDevice = "keyboard";
+      let currentNodeKey = "start";
+      let isTyping = false;
+      let timerId = null;
+      let wordSpans = [];
+      let revealed = 0;
+
+      const GLYPH_MAP = {
+        keyboard: "[Space]",
+        gamepad: "(A)",
+      };
+
+      function getInputGlyph() {
+        return GLYPH_MAP[activeDevice] ?? "[Space]";
+      }
+
+      function renderPrompt() {
+        const action = isTyping
+          ? "Complete line"
+          : choicesEl.hidden
+            ? "Show choices"
+            : "Choose response";
+        promptEl.innerHTML = `<span class="glyph-pill">${getInputGlyph()}</span><span id="prompt-action">${action}</span>`;
+      }
+
+      function finishTyping() {
+        clearInterval(timerId);
+        timerId = null;
+        isTyping = false;
+        wordSpans.forEach((s) => s.classList.add("visible"));
+        revealed = wordSpans.length;
+        renderPrompt();
+      }
+
+      function showNode(key) {
+        currentNodeKey = key;
+        const node = nodes[key];
+        speakerEl.textContent = node.speaker;
+        lineIdEl.textContent = `Node: ${key}`;
+        choicesEl.hidden = true;
+        choicesEl.innerHTML = "";
+
+        const words = node.text.split(" ");
+        textEl.innerHTML = "";
+        wordSpans = words.map((w, idx) => {
+          const span = document.createElement("span");
+          span.className = "dialogue-word";
+          span.textContent = idx === words.length - 1 ? w : `${w} `;
+          textEl.appendChild(span);
+          return span;
+        });
+
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduced) {
+          finishTyping();
+          return;
+        }
+
+        revealed = 0;
+        isTyping = true;
+        renderPrompt();
+        clearInterval(timerId);
+        timerId = setInterval(() => {
+          if (revealed < wordSpans.length) {
+            wordSpans[revealed].classList.add("visible");
+            revealed++;
+          } else {
+            finishTyping();
+          }
+        }, 70);
+      }
+
+      function revealChoices() {
+        const node = nodes[currentNodeKey];
+        if (!node.choices.length) return;
+        choicesEl.innerHTML = "";
+        node.choices.forEach((ch, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "choice-btn";
+          btn.textContent = `${idx + 1}. ${ch.label}`;
+          btn.addEventListener("click", () => showNode(ch.next));
+          btn.addEventListener("keydown", (e) => {
+            const all = Array.from(choicesEl.querySelectorAll(".choice-btn"));
+            const cur = all.indexOf(btn);
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              all[(cur + 1) % all.length]?.focus();
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              all[(cur - 1 + all.length) % all.length]?.focus();
+            }
+          });
+          choicesEl.appendChild(btn);
+        });
+        choicesEl.hidden = false;
+        choicesEl.querySelector(".choice-btn")?.focus();
+        renderPrompt();
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === " " && document.activeElement?.className !== "choice-btn") {
+          e.preventDefault();
+          if (isTyping) {
+            finishTyping();
+          } else if (choicesEl.hidden) {
+            revealChoices();
+          }
+        }
+      });
+
+      toggleDeviceBtn.addEventListener("click", () => {
+        activeDevice = activeDevice === "keyboard" ? "gamepad" : "keyboard";
+        toggleDeviceBtn.textContent =
+          activeDevice === "keyboard" ? "Input: Keyboard" : "Input: Gamepad";
+        renderPrompt();
+      });
+
+      window.__isTyping = () => isTyping;
+      window.__revealedText = () =>
+        wordSpans
+          .filter((s) => s.classList.contains("visible"))
+          .map((s) => s.textContent)
+          .join("")
+          .trim();
+
+      showNode("start");
+    </script>
+  </body>
+</html>

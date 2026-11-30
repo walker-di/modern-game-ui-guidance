@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offscreen Objective Marker — Unguided Baseline</title>
+    <style>
+      body { margin: 0; height: 100vh; overflow: hidden; background: #070b14; color: #fff; font-family: sans-serif; }
+      .objective-marker {
+        position: fixed;
+        top: 0;
+        left: 0;
+        padding: 4px 8px;
+        background: #facc15;
+        color: #000;
+        transition: left 120ms linear, top 120ms linear;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="btn-pan-far" type="button">Pan Away</button>
+    <div id="objective-marker" class="objective-marker">
+      <span id="marker-distance">0m</span>
+    </div>
+    <script>
+      const marker = document.getElementById("objective-marker");
+      const distEl = document.getElementById("marker-distance");
+      let camX = 0;
+      let camY = 0;
+      function tick() {
+        const sx = window.innerWidth / 2 - camX;
+        const sy = window.innerHeight / 2 - camY;
+        marker.style.left = `${sx}px`;
+        marker.style.top = `${sy}px`;
+        const w = marker.offsetWidth;
+        distEl.textContent = `${Math.round(Math.hypot(camX, camY) / 10)}m (${w})`;
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+      window.__setCamera = (x, y) => { camX = x; camY = y; };
+      document.getElementById("btn-pan-far").addEventListener("click", () => { camX = -1600; camY = -900; });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo: Pointer Pass-Through HUD Layer</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; background: #090d16; color: #f8fafc; }
+    .stage { position: relative; width: 100%; height: 100dvh; }
+    #world { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+    .hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      user-select: none;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+    .badge {
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-btn {
+      pointer-events: auto;
+      touch-action: manipulation;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .hud-btn:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="world" aria-label="Interactive game canvas"></canvas>
+    <div class="hud-root" id="hud-root">
+      <div class="row">
+        <div class="badge" id="status">Click/tap anywhere behind HUD! Canvas hits: <strong id="hits">0</strong></div>
+        <button type="button" class="hud-btn" id="toggle-block">HUD Blocking: OFF (Pass-Through)</button>
+      </div>
+      <div class="row" style="justify-content:center;">
+        <button type="button" class="hud-btn" id="clear-btn">Clear Ripples</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById("world");
+    const hudRoot = document.getElementById("hud-root");
+    const hitsEl = document.getElementById("hits");
+    const toggleBtn = document.getElementById("toggle-block");
+    const clearBtn = document.getElementById("clear-btn");
+    const ctx = canvas.getContext("2d");
+
+    let blocking = false;
+    let hits = 0;
+    const ripples = [];
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    new ResizeObserver(resize).observe(canvas);
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      hits += 1;
+      hitsEl.textContent = String(hits);
+      ripples.push({ x: e.clientX - rect.left, y: e.clientY - rect.top, r: 6, a: 1 });
+    });
+
+    toggleBtn.addEventListener("click", () => {
+      blocking = !blocking;
+      hudRoot.style.pointerEvents = blocking ? "auto" : "none";
+      toggleBtn.textContent = blocking
+        ? "HUD Blocking: ON (Broken!)"
+        : "HUD Blocking: OFF (Pass-Through)";
+    });
+
+    clearBtn.addEventListener("click", () => {
+      ripples.length = 0;
+    });
+
+    function frame() {
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const p = ripples[i];
+        p.r += 2.2;
+        p.a -= 0.02;
+        if (p.a <= 0) {
+          ripples.splice(i, 1);
+          continue;
+        }
+        ctx.strokeStyle = `rgba(56, 189, 248, ${p.a.toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

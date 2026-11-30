@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Colorblind Minimap — Unguided Baseline</title>
+    <style>
+      body { margin: 0; height: 100vh; background: #090d16; color: #fff; font-family: sans-serif; }
+      .minimap-dock { position: fixed; top: 0; right: 0; padding: 8px; }
+      #minimap-canvas { width: 220px; height: 220px; background: #020617; display: block; }
+      .status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+      .enemy { background: #ef4444; }
+      .ally { background: #22c55e; }
+    </style>
+  </head>
+  <body>
+    <div class="minimap-dock">
+      <canvas id="minimap-canvas"></canvas>
+      <div id="minimap-legend">
+        <span class="status-dot enemy"></span>
+        <span class="status-dot ally"></span>
+      </div>
+    </div>
+    <script>
+      const canvas = document.getElementById("minimap-canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = 220;
+      canvas.height = 220;
+      const entities = [
+        { type: "enemy", x: 70, y: 70 },
+        { type: "ally", x: 140, y: 140 },
+      ];
+      for (const e of entities) {
+        ctx.fillStyle = e.type === "enemy" ? "#ef4444" : "#22c55e";
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    </script>
+  </body>
+</html>
