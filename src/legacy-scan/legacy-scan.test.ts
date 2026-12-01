@@ -377,3 +377,203 @@ describe("runLegacyScan directory & formatting API", () => {
     }
   });
 });
+
+describe("legacy-scan precision refinements (false-positive elimination + recall)", () => {
+  it("unscaled-canvas-hidpi skips offscreen/headless canvases and test files while keeping on-screen clientWidth/offsetWidth recall", () => {
+    const offscreenTexture = scanOne(
+      "unscaled-canvas-hidpi",
+      "stickers.ts",
+      `const canvas = document.createElement('canvas');
+       canvas.width = canvas.height = 256;
+       const ctx = canvas.getContext('2d');
+       ctx?.fillRect(0, 0, 256, 256);`
+    );
+    assert.equal(offscreenTexture.length, 0);
+
+    const offscreenCanvas = scanOne(
+      "unscaled-canvas-hidpi",
+      "export.ts",
+      `const canvas = new OffscreenCanvas(480, 320);
+       const ctx = canvas.getContext('2d');
+       canvas.width = 480;`
+    );
+    assert.equal(offscreenCanvas.length, 0);
+
+    for (const testPath of [
+      "radar.spec.ts",
+      "hud.test.ts",
+      "page.svelte.e2e.ts",
+    ]) {
+      const testFinding = scanOne(
+        "unscaled-canvas-hidpi",
+        testPath,
+        `const ctx = canvas.getContext('2d');
+         canvas.width = canvas.clientWidth;
+         canvas.height = canvas.clientHeight;`
+      );
+      assert.equal(testFinding.length, 0, `Expected ${testPath} to be skipped`);
+    }
+
+    const createdOnScreen = scanOne(
+      "unscaled-canvas-hidpi",
+      "viewport.ts",
+      `const canvas = document.createElement('canvas');
+       container.appendChild(canvas);
+       const ctx = canvas.getContext('2d');
+       canvas.width = canvas.offsetWidth;
+       canvas.height = canvas.offsetHeight;`
+    );
+    assert.equal(createdOnScreen.length, 1);
+  });
+
+  it("untrapped-pause-modal never flags native <dialog> and still flags non-<dialog> role='dialog'", () => {
+    const nativeDialog = scanOne(
+      "untrapped-pause-modal",
+      "GameShell.svelte",
+      `<dialog class="gs-dialog pause-modal" aria-labelledby="pause-title">
+         <h2 id="pause-title">Paused</h2>
+         <button>Resume</button>
+       </dialog>`
+    );
+    assert.equal(nativeDialog.length, 0);
+
+    const divDialogAfterNative = scanOne(
+      "untrapped-pause-modal",
+      "Activity.svelte",
+      `<dialog class="gs-dialog"><button>Help</button></dialog>
+       <section role="dialog" aria-label="Pause"><button>Resume</button></section>`
+    );
+    assert.equal(divDialogAfterNative.length, 1);
+
+    const divRoleDialog = scanOne(
+      "untrapped-pause-modal",
+      "PauseOverlay.svelte",
+      `<div role="dialog" aria-label="Pause"><button>Resume</button></div>`
+    );
+    assert.equal(divRoleDialog.length, 1);
+  });
+
+  it("legacy-100vh-game-viewport ignores 100vh inside @supports not (...dvh) fallback blocks", () => {
+    const supportsFallback = scanOne(
+      "legacy-100vh-game-viewport",
+      "GameShell.svelte",
+      `<style>
+        .game-shell { block-size: 100dvh; }
+        @supports not (block-size: 100dvh) {
+          .game-shell { block-size: 100vh; }
+        }
+      </style>`
+    );
+    assert.equal(supportsFallback.length, 0);
+
+    const supportsHeightFallback = scanOne(
+      "legacy-100vh-game-viewport",
+      "shell.css",
+      `.game-shell { height: 100dvh; }
+       @supports not (height: 100dvh) {
+         .game-shell { height: 100vh; }
+       }`
+    );
+    assert.equal(supportsHeightFallback.length, 0);
+
+    const raw100vhInMedia = scanOne(
+      "legacy-100vh-game-viewport",
+      "shell.css",
+      `@media (min-width: 600px) {
+         .game-shell { height: 100vh; }
+       }`
+    );
+    assert.equal(raw100vhInMedia.length, 1);
+  });
+
+  it("missing-focus-visible-game-menu skips non-interactive visual graphics and flags interactive selectors", () => {
+    const tireTread = scanOne(
+      "missing-focus-visible-game-menu",
+      "TireCluster.svelte",
+      `<style>
+        .tread { outline: 0 solid transparent; outline-offset: 2px; border-radius: 5px; }
+      </style>`
+    );
+    assert.equal(tireTread.length, 0);
+
+    for (const selector of [
+      "button",
+      "a",
+      "input",
+      "select",
+      "[role='button']",
+      "[tabindex]",
+      ".stage",
+      ".official-run-stage",
+      ".menu",
+      ".dialog",
+    ]) {
+      const flagged = scanOne(
+        "missing-focus-visible-game-menu",
+        "menu.css",
+        `${selector} { outline: none; }`
+      );
+      assert.equal(flagged.length, 1, `Expected "${selector}" to be flagged`);
+    }
+  });
+
+  it("missing-tabular-nums-on-hud-counter respects .hud/root tabular-nums inheritance unless overridden to normal", () => {
+    const inheritedRoot = scanOne(
+      "missing-tabular-nums-on-hud-counter",
+      "VisualDebugOverlay.svelte",
+      `<aside class="visual-debug">
+        <div class="vd-fps-chip"><strong>60</strong></div>
+      </aside>
+      <style>
+        .visual-debug { font-variant-numeric: tabular-nums; }
+        .vd-fps-chip { display: inline-flex; }
+        .vd-fps-chip strong { font-size: 14px; }
+      </style>`
+    );
+    assert.equal(inheritedRoot.length, 0);
+
+    const inheritedHud = scanOne(
+      "missing-tabular-nums-on-hud-counter",
+      "Hud.svelte",
+      `<div class="hud"><span class="hud-score">1200</span></div>
+      <style>
+        .hud { font-variant-numeric: tabular-nums; }
+        .hud-score { font-size: 24px; }
+      </style>`
+    );
+    assert.equal(inheritedHud.length, 0);
+
+    const overriddenNormal = scanOne(
+      "missing-tabular-nums-on-hud-counter",
+      "Hud.svelte",
+      `<div class="hud"><span class="hud-score">1200</span></div>
+      <style>
+        .hud { font-variant-numeric: tabular-nums; }
+        .hud-score { font-size: 24px; font-variant-numeric: normal; }
+      </style>`
+    );
+    assert.equal(overriddenNormal.length, 1);
+
+    const nonCounterSubstrings = scanOne(
+      "missing-tabular-nums-on-hud-counter",
+      "FalsePositives.svelte",
+      `<style>
+        .countering .needle { stroke: #7ee29b; }
+        .ers.clipping { color: #ff9f43; }
+        .pad-mapping { padding: 14px; }
+        [data-medal='gold'] :global(svg) { color: #f5c542; }
+        .score-card h2 { font-size: 14px; }
+        .score { font: 40px monospace; }
+      </style>`
+    );
+    assert.equal(nonCounterSubstrings.length, 0);
+
+    const siblingUnrelated = scanOne(
+      "missing-tabular-nums-on-hud-counter",
+      "hud.css",
+      `.hud-score { font-variant-numeric: tabular-nums; }
+       .hud-timer { font-size: 24px; }`
+    );
+    assert.equal(siblingUnrelated.length, 1);
+  });
+});

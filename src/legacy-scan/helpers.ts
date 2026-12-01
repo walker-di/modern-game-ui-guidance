@@ -11,6 +11,7 @@ export interface CssBlock {
   body: string;
   startOffset: number;
   endOffset: number;
+  enclosingAtRules?: string[];
 }
 
 /**
@@ -160,11 +161,15 @@ export function parseCssBlocks(span: TextSpan): CssBlock[] {
       if (top) {
         const rawHeader = masked.slice(top.headerStart, top.braceOpen);
         const leadingWs = rawHeader.length - rawHeader.trimStart().length;
+        const enclosingAtRules = stack
+          .map((entry) => entry.selector)
+          .filter((sel) => sel.startsWith("@"));
         blocks.push({
           selector: top.selector,
           body: masked.slice(top.braceOpen + 1, i),
           startOffset: span.baseOffset + top.headerStart + leadingWs,
           endOffset: span.baseOffset + i + 1,
+          enclosingAtRules,
         });
       }
       headerStart = i + 1;

@@ -129,17 +129,27 @@ export const rafDomLayoutThrashRule: LegacyRule = {
   },
 };
 
+const TEST_FILE_RE = /\.(?:spec|test|e2e)\.[^./]+$/i;
+const OFFSCREEN_CANVAS_CREATE_RE =
+  /\bdocument\.createElement\s*\(\s*["']canvas["']\s*\)|\bnew\s+OffscreenCanvas\b/;
+const DOM_SIZE_MEASUREMENT_RE =
+  /\b(?:clientWidth|clientHeight|offsetWidth|offsetHeight|innerWidth|innerHeight)\b|\bgetBoundingClientRect\s*\(/;
+
 export const unscaledCanvasHidpiRule: LegacyRule = {
   id: "unscaled-canvas-hidpi",
   severity: "warn",
   guideId: "hidpi-canvas-hud-rendering",
   title: "Canvas backing buffer sized without devicePixelRatio scaling",
   keepWhen:
-    "2D or WebGL HUD/game canvas sizes backing buffer from clientWidth/innerWidth or fixed pixels without multiplying by window.devicePixelRatio",
+    "On-screen 2D or WebGL HUD/game canvas sizes backing buffer from clientWidth/offsetWidth/innerWidth or fixed DOM element dimensions without multiplying by window.devicePixelRatio",
   dropWhen:
-    "Canvas sizing multiplies by devicePixelRatio (or clamped DPR) and scales the context or shader viewport accordingly",
+    "Offscreen/headless canvas (2D textures, sprite atlases, image exports, XR surfaces without DOM layout sizing), test files, or sizing already multiplies by devicePixelRatio",
   extensions: SCRIPT_EXTENSIONS,
   scan(file: ScanFile): LegacyFinding[] {
+    if (TEST_FILE_RE.test(file.relPath)) {
+      return [];
+    }
+
     const findings: LegacyFinding[] = [];
     for (const span of extractScriptSpans(file)) {
       const masked = maskComments(span.content);
@@ -149,6 +159,13 @@ export const unscaledCanvasHidpiRule: LegacyRule = {
       if (!hasCanvasContext) continue;
 
       if (/devicePixelRatio|\bdpr\b/i.test(masked)) continue;
+
+      if (
+        OFFSCREEN_CANVAS_CREATE_RE.test(masked) &&
+        !DOM_SIZE_MEASUREMENT_RE.test(masked)
+      ) {
+        continue;
+      }
 
       const sizeAssignRe = /[a-zA-Z0-9_$]+\.(?:width|height)\s*=\s*([^;\n]+)/g;
       let m: RegExpExecArray | null;

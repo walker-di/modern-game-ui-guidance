@@ -67,15 +67,18 @@ export const hardcodedKeyboardPromptRule: LegacyRule = {
   },
 };
 
+const INTERACTIVE_FOCUS_SELECTOR_RE =
+  /(?:^|[\s,>+~:])(?:button|a|input|select|textarea|summary)(?=$|[\s,.:#\[>+~])|\[(?:tabindex|role\s*=\s*["']?(?:button|link|menuitem|option|tab|gridcell|slider|switch|checkbox|radio|combobox|listbox|textbox)["']?)\b|[.#](?:stage|menu|dialog)(?:[-_][a-z0-9_-]+)?(?=$|[\s,.:#\[>+~])|(?:^|[\s,>+~.#])(?:[a-z0-9_-]*[-_])?(?:btn|button|stage|menu|dialog|slot|tab|option|choice|control|trigger|focusable)(?=$|[\s,.:#\[>+~])|:(?:focus|focus-within)\b/i;
+
 export const missingFocusVisibleGameMenuRule: LegacyRule = {
   id: "missing-focus-visible-game-menu",
   severity: "error",
   guideId: "gamepad-spatial-focus-navigation",
   title: "Menu removes focus outline without :focus-visible replacement",
   keepWhen:
-    "Game menu stylesheet suppresses focus indicators (outline: none or outline: 0) without providing :focus-visible or explicit custom focus styling",
+    "Interactive game menu control or focusable stage/dialog (button, a, input, select, [role='button'], [tabindex], .stage, .menu, .dialog) suppresses focus indicators (outline: none or outline: 0) without :focus-visible styling",
   dropWhen:
-    "outline: none is paired with :focus-visible styling (ring, border, box-shadow, transform, or outline)",
+    "outline: none is paired with :focus-visible styling (ring, border, box-shadow, transform, or outline) or applied to non-interactive visual graphics",
   extensions: [".css", ".scss", ".html", ".svelte", ".vue"],
   scan(file: ScanFile): LegacyFinding[] {
     const hasFocusVisibleStyle =
@@ -91,6 +94,10 @@ export const missingFocusVisibleGameMenuRule: LegacyRule = {
     for (const span of extractStyleSpans(file)) {
       for (const block of parseCssBlocks(span)) {
         if (!block.selector || block.selector.startsWith("@")) continue;
+        const isInteractiveTarget =
+          INTERACTIVE_FOCUS_SELECTOR_RE.test(block.selector) ||
+          /cursor\s*:\s*pointer\b/i.test(block.body);
+        if (!isInteractiveTarget) continue;
         if (/outline\s*:\s*(?:none|0)\b/i.test(block.body)) {
           findings.push(
             makeFinding(
@@ -183,35 +190,38 @@ export const untrappedPauseModalRule: LegacyRule = {
   guideId: "pause-menu-state-and-focus-trap",
   title: "Pause menu or modal dialog lacks aria-modal and focus trap",
   keepWhen:
-    "Pause menu or modal dialog (<dialog> / role=\"dialog\" / .pause-menu / #pause-modal) lacks aria-modal=\"true\", focus trapping / inert background, or Escape/Start close handler",
+    "Non-<dialog> pause menu or modal dialog (role=\"dialog\" / .pause-menu / #pause-modal) lacks aria-modal=\"true\", focus trapping / inert background, or Escape/Start close handler",
   dropWhen:
-    "Uses native dialog.showModal() or explicitly manages aria-modal=\"true\" + inert/focus-trap + focus restoration on close",
+    "Uses native <dialog> element (with .showModal() / browser top-layer) or explicitly manages aria-modal=\"true\" + inert/focus-trap + focus restoration on close",
   extensions: MARKUP_AND_SCRIPT_EXTENSIONS,
   scan(file: ScanFile): LegacyFinding[] {
     const masked = maskHtmlComments(file.content);
     const dialogOrPauseRe =
-      /<(dialog\b[^>]*|[a-z0-9-]+\b[^>]*(?:\brole=["']dialog["']|\b(?:class|id)=["'][^"']*(?:pause-menu|pause-modal|pause-overlay|pauseMenu|pauseModal)[^"']*["'])[^>]*)>/gi;
+      /<([a-z0-9-]+)\b([^>]*(?:\brole=["']dialog["']|\b(?:class|id)=["'][^"']*(?:pause-menu|pause-modal|pause-overlay|pauseMenu|pauseModal)[^"']*["'])[^>]*)>/gi;
 
-    const m = dialogOrPauseRe.exec(masked);
-    if (!m) return [];
-
-    const openTag = m[0];
     const hasShowModal = /\.showModal\s*\(/.test(file.content);
-    const hasAriaModal = /\baria-modal=["']true["']/i.test(openTag);
     const hasTrapOrInert =
       /\binert\b/.test(file.content) ||
       /trapFocus|focusTrap|wrapFocus/i.test(file.content) ||
       (/["']Tab["']/.test(file.content) && /\.focus\s*\(/.test(file.content));
 
-    if (!hasShowModal && (!hasAriaModal || !hasTrapOrInert)) {
-      return [
-        makeFinding(
-          this,
-          file,
-          m.index,
-          'Pause/dialog modal lacks proper trapping (use dialog.showModal() or aria-modal="true" with inert background & Tab focus trap).'
-        ),
-      ];
+    let m: RegExpExecArray | null;
+    while ((m = dialogOrPauseRe.exec(masked)) !== null) {
+      const tagName = (m[1] ?? "").toLowerCase();
+      if (tagName === "dialog") continue;
+
+      const openTag = m[0];
+      const hasAriaModal = /\baria-modal=["']true["']/i.test(openTag);
+      if (!hasShowModal && (!hasAriaModal || !hasTrapOrInert)) {
+        return [
+          makeFinding(
+            this,
+            file,
+            m.index,
+            'Pause/dialog modal lacks proper trapping (use native <dialog> with showModal() or aria-modal="true" with inert background & Tab focus trap).'
+          ),
+        ];
+      }
     }
     return [];
   },

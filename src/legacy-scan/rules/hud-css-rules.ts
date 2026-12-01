@@ -20,10 +20,66 @@ const MARKUP_AND_STYLE_EXTENSIONS = [
   ".jsx",
 ] as const;
 
-const COUNTER_SELECTOR_RE =
-  /(?:score|ammo|timer|stopwatch|clock|combo|fps|ping|gold|coins|credits|counter|hp-val|hp-text|health-val|health-text|speedometer|speed-val|lap-time|countdown|damage-num|hud-num)/i;
+const COUNTER_WORDS_RE =
+  /\b(?:score|ammo|timer|stopwatch|clock|combo|fps|ping|gold|coins|credits|counter|hp-val|hp-text|health-val|health-text|speedometer|speed-val|lap-time|countdown|damage-num|hud-num)\b/i;
 const COUNTER_CONTAINER_EXCLUDE_RE =
-  /(?:-bar|-track|-fill|-wrap|-wrapper|-container|-panel|-box|-icon|-label|-title|-row|-bg)\b/i;
+  /(?:-bar|-track|-fill|-wrap|-wrapper|-container|-panel|-box|-card|-icon|-label|-title|-row|-bg)\b/i;
+const HUD_OR_ROOT_CONTAINER_RE =
+  /^(?:\.hud(?:-root|-overlay|-layer|-container|-shell|-panel)?|#hud(?:-root|-overlay|-layer|-container)?|\.game-hud|\.overlay-hud|\[data-hud[^\]]*\]|:root|:host|body|html)$/i;
+
+function isCounterSelector(selector: string): boolean {
+  const withoutAttrValues = selector.replace(/=\s*["'][^"']*["']/g, "");
+  if (COUNTER_CONTAINER_EXCLUDE_RE.test(withoutAttrValues)) return false;
+  if (
+    /(?:\bsvg\b|:global\s*\(\s*svg\s*\)|(?:^|[\s>+~])h[1-6])\s*$/i.test(
+      withoutAttrValues
+    )
+  ) {
+    return false;
+  }
+  const normalized = withoutAttrValues.replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+  return COUNTER_WORDS_RE.test(normalized);
+}
+
+function extractRootElementSelectors(file: ScanFile): Set<string> {
+  const rootSelectors = new Set<string>();
+  if (
+    file.ext !== ".html" &&
+    file.ext !== ".svelte" &&
+    file.ext !== ".vue" &&
+    file.ext !== ".tsx" &&
+    file.ext !== ".jsx"
+  ) {
+    return rootSelectors;
+  }
+  const stripped = maskHtmlComments(file.content)
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, "")
+    .replace(/<!doctype[^>]*>/gi, "");
+
+  const tagRe = /<([a-z][a-z0-9-]*)\b([^>]*)>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(stripped)) !== null) {
+    const tagName = (m[1] ?? "").toLowerCase();
+    if (tagName === "html" || tagName === "body") continue;
+    const attrs = m[2] ?? "";
+    const classMatch = /\bclass(?:Name)?=["']([^"']+)["']/i.exec(attrs);
+    if (classMatch?.[1]) {
+      for (const cls of classMatch[1].split(/\s+/)) {
+        if (cls && !cls.includes("{")) {
+          rootSelectors.add(`.${cls}`);
+        }
+      }
+    }
+    const idMatch = /\bid=["']([^"']+)["']/i.exec(attrs);
+    if (idMatch?.[1] && !idMatch[1].includes("{")) {
+      rootSelectors.add(`#${idMatch[1]}`);
+    }
+    break;
+  }
+  return rootSelectors;
+}
 
 export const missingTabularNumsRule: LegacyRule = {
   id: "missing-tabular-nums-on-hud-counter",
@@ -33,35 +89,55 @@ export const missingTabularNumsRule: LegacyRule = {
   keepWhen:
     "Element represents a dynamic numeric HUD counter (score, ammo, timer, HP, combo, FPS, gold) updating during gameplay",
   dropWhen:
-    "Static narrative paragraph, marketing copy, or already declares font-variant-numeric: tabular-nums / font-feature-settings: 'tnum'",
+    "Static narrative paragraph, marketing copy, or already declares or inherits font-variant-numeric: tabular-nums / font-feature-settings: 'tnum'",
   extensions: MARKUP_AND_STYLE_EXTENSIONS,
   scan(file: ScanFile): LegacyFinding[] {
     const findings: LegacyFinding[] = [];
     const spans = extractStyleSpans(file);
+    const rootElementSelectors = extractRootElementSelectors(file);
     const tabularSelectors = new Set<string>();
-    const candidateBlocks: Array<{ selector: string; startOffset: number }> = [];
+    let componentHasTabularRoot = false;
+    const candidateBlocks: Array<{
+      selector: string;
+      startOffset: number;
+      overridesTabularNormal: boolean;
+    }> = [];
 
     for (const span of spans) {
       const blocks = parseCssBlocks(span);
       for (const block of blocks) {
         if (!block.selector || block.selector.startsWith("@")) continue;
-        const hasTabular =
+        const hasInheritableTabular =
           /font-variant-numeric\s*:[^;]*\btabular-nums\b/i.test(block.body) ||
-          /font-feature-settings\s*:[^;]*["']tnum["']/i.test(block.body) ||
-          /font-family\s*:[^;]*\bmonospace\b/i.test(block.body);
+          /font-feature-settings\s*:[^;]*["']tnum["']/i.test(block.body);
+        const hasTabular =
+          hasInheritableTabular ||
+          /(?:font-family|font)\s*:[^;]*\bmonospace\b/i.test(block.body);
+        const overridesTabularNormal =
+          /font-variant-numeric\s*:[^;]*\b(?:normal|proportional-nums)\b/i.test(
+            block.body
+          );
         const parts = block.selector
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean);
-        if (hasTabular) {
-          for (const p of parts) tabularSelectors.add(p);
+        if (hasTabular && !overridesTabularNormal) {
+          for (const p of parts) {
+            tabularSelectors.add(p);
+            if (
+              hasInheritableTabular &&
+              (HUD_OR_ROOT_CONTAINER_RE.test(p) || rootElementSelectors.has(p))
+            ) {
+              componentHasTabularRoot = true;
+            }
+          }
           continue;
         }
-        if (!COUNTER_SELECTOR_RE.test(block.selector)) continue;
-        if (COUNTER_CONTAINER_EXCLUDE_RE.test(block.selector)) continue;
+        if (!isCounterSelector(block.selector)) continue;
         candidateBlocks.push({
           selector: block.selector,
           startOffset: block.startOffset,
+          overridesTabularNormal,
         });
       }
     }
@@ -71,8 +147,14 @@ export const missingTabularNumsRule: LegacyRule = {
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-      const allCovered =
-        parts.length > 0 && parts.every((p) => tabularSelectors.has(p));
+      const isPartCovered = (part: string): boolean => {
+        if (tabularSelectors.has(part)) return true;
+        if (cand.overridesTabularNormal) return false;
+        if (componentHasTabularRoot) return true;
+        const ancestors = part.split(/\s*(?:>|~|\+|\s)\s*/).slice(0, -1);
+        return ancestors.some((anc) => tabularSelectors.has(anc));
+      };
+      const allCovered = parts.length > 0 && parts.every(isPartCovered);
       if (!allCovered) {
         findings.push(
           makeFinding(
@@ -94,15 +176,19 @@ export const missingTabularNumsRule: LegacyRule = {
     ) {
       const masked = maskHtmlComments(file.content);
       const inlineRe =
-        /<[a-z0-9-]+\b([^>]*\b(?:class|id)=["'][^"']*(?:score|ammo|timer|combo|fps|counter|hp-val|health-val|countdown)[^"']*["'][^>]*\bstyle=["']([^"']*)["'][^>]*)>/gi;
+        /<[a-z0-9-]+\b([^>]*\b(?:class|id)=["'][^"']*\b(?:score|ammo|timer|combo|fps|counter|hp-val|health-val|countdown)\b[^"']*["'][^>]*\bstyle=["']([^"']*)["'][^>]*)>/gi;
       let m: RegExpExecArray | null;
       while ((m = inlineRe.exec(masked)) !== null) {
         const styleAttr = m[2] ?? "";
-        if (
-          !/tabular-nums/i.test(styleAttr) &&
-          !/tnum/i.test(styleAttr) &&
-          !/monospace/i.test(styleAttr)
-        ) {
+        const overridesNormal =
+          /font-variant-numeric\s*:[^;]*\b(?:normal|proportional-nums)\b/i.test(
+            styleAttr
+          );
+        const hasInlineTabular =
+          /tabular-nums/i.test(styleAttr) ||
+          /tnum/i.test(styleAttr) ||
+          /monospace/i.test(styleAttr);
+        if (overridesNormal || (!componentHasTabularRoot && !hasInlineTabular)) {
           findings.push(
             makeFinding(
               this,
@@ -251,13 +337,17 @@ export const legacy100vhRule: LegacyRule = {
   keepWhen:
     "Game viewport or full-screen HUD shell uses raw 100vh without dynamic viewport units (100dvh / 100svh)",
   dropWhen:
-    "100vh is only used as a progressive-enhancement fallback line immediately followed by 100dvh or 100svh",
+    "100vh is only used as a progressive-enhancement fallback line immediately followed by 100dvh or 100svh, or inside a @supports not (...dvh) fallback block",
   extensions: MARKUP_AND_STYLE_EXTENSIONS,
   scan(file: ScanFile): LegacyFinding[] {
     const findings: LegacyFinding[] = [];
     for (const span of extractStyleSpans(file)) {
       for (const block of parseCssBlocks(span)) {
         if (!block.selector || block.selector.startsWith("@")) continue;
+        const inSupportsNotDvh = block.enclosingAtRules?.some((atRule) =>
+          /@supports\s+not\b[^;{}]*(?:dvh|svh)\b/i.test(atRule)
+        );
+        if (inSupportsNotDvh) continue;
         const vhMatch = /\b100vh\b/i.exec(block.body);
         if (!vhMatch) continue;
         if (/\b100(?:dvh|svh)\b/i.test(block.body)) continue;

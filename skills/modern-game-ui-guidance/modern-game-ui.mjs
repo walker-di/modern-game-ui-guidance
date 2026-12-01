@@ -101,11 +101,13 @@ function parseCssBlocks(span) {
       if (top) {
         const rawHeader = masked.slice(top.headerStart, top.braceOpen);
         const leadingWs = rawHeader.length - rawHeader.trimStart().length;
+        const enclosingAtRules = stack.map((entry) => entry.selector).filter((sel) => sel.startsWith("@"));
         blocks.push({
           selector: top.selector,
           body: masked.slice(top.braceOpen + 1, i),
           startOffset: span.baseOffset + top.headerStart + leadingWs,
-          endOffset: span.baseOffset + i + 1
+          endOffset: span.baseOffset + i + 1,
+          enclosingAtRules
         });
       }
       headerStart = i + 1;
@@ -161,42 +163,100 @@ var MARKUP_AND_STYLE_EXTENSIONS = [
   ".tsx",
   ".jsx"
 ];
-var COUNTER_SELECTOR_RE = /(?:score|ammo|timer|stopwatch|clock|combo|fps|ping|gold|coins|credits|counter|hp-val|hp-text|health-val|health-text|speedometer|speed-val|lap-time|countdown|damage-num|hud-num)/i;
-var COUNTER_CONTAINER_EXCLUDE_RE = /(?:-bar|-track|-fill|-wrap|-wrapper|-container|-panel|-box|-icon|-label|-title|-row|-bg)\b/i;
+var COUNTER_WORDS_RE = /\b(?:score|ammo|timer|stopwatch|clock|combo|fps|ping|gold|coins|credits|counter|hp-val|hp-text|health-val|health-text|speedometer|speed-val|lap-time|countdown|damage-num|hud-num)\b/i;
+var COUNTER_CONTAINER_EXCLUDE_RE = /(?:-bar|-track|-fill|-wrap|-wrapper|-container|-panel|-box|-card|-icon|-label|-title|-row|-bg)\b/i;
+var HUD_OR_ROOT_CONTAINER_RE = /^(?:\.hud(?:-root|-overlay|-layer|-container|-shell|-panel)?|#hud(?:-root|-overlay|-layer|-container)?|\.game-hud|\.overlay-hud|\[data-hud[^\]]*\]|:root|:host|body|html)$/i;
+function isCounterSelector(selector) {
+  const withoutAttrValues = selector.replace(/=\s*["'][^"']*["']/g, "");
+  if (COUNTER_CONTAINER_EXCLUDE_RE.test(withoutAttrValues)) return false;
+  if (/(?:\bsvg\b|:global\s*\(\s*svg\s*\)|(?:^|[\s>+~])h[1-6])\s*$/i.test(
+    withoutAttrValues
+  )) {
+    return false;
+  }
+  const normalized = withoutAttrValues.replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+  return COUNTER_WORDS_RE.test(normalized);
+}
+function extractRootElementSelectors(file) {
+  const rootSelectors = /* @__PURE__ */ new Set();
+  if (file.ext !== ".html" && file.ext !== ".svelte" && file.ext !== ".vue" && file.ext !== ".tsx" && file.ext !== ".jsx") {
+    return rootSelectors;
+  }
+  const stripped = maskHtmlComments(file.content).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "").replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, "").replace(/<!doctype[^>]*>/gi, "");
+  const tagRe = /<([a-z][a-z0-9-]*)\b([^>]*)>/gi;
+  let m;
+  while ((m = tagRe.exec(stripped)) !== null) {
+    const tagName = (m[1] ?? "").toLowerCase();
+    if (tagName === "html" || tagName === "body") continue;
+    const attrs = m[2] ?? "";
+    const classMatch = /\bclass(?:Name)?=["']([^"']+)["']/i.exec(attrs);
+    if (classMatch?.[1]) {
+      for (const cls of classMatch[1].split(/\s+/)) {
+        if (cls && !cls.includes("{")) {
+          rootSelectors.add(`.${cls}`);
+        }
+      }
+    }
+    const idMatch = /\bid=["']([^"']+)["']/i.exec(attrs);
+    if (idMatch?.[1] && !idMatch[1].includes("{")) {
+      rootSelectors.add(`#${idMatch[1]}`);
+    }
+    break;
+  }
+  return rootSelectors;
+}
 var missingTabularNumsRule = {
   id: "missing-tabular-nums-on-hud-counter",
   severity: "warn",
   guideId: "tabular-numeric-counters",
   title: "Dynamic HUD numeric counter missing tabular-nums",
   keepWhen: "Element represents a dynamic numeric HUD counter (score, ammo, timer, HP, combo, FPS, gold) updating during gameplay",
-  dropWhen: "Static narrative paragraph, marketing copy, or already declares font-variant-numeric: tabular-nums / font-feature-settings: 'tnum'",
+  dropWhen: "Static narrative paragraph, marketing copy, or already declares or inherits font-variant-numeric: tabular-nums / font-feature-settings: 'tnum'",
   extensions: MARKUP_AND_STYLE_EXTENSIONS,
   scan(file) {
     const findings = [];
     const spans = extractStyleSpans(file);
+    const rootElementSelectors = extractRootElementSelectors(file);
     const tabularSelectors = /* @__PURE__ */ new Set();
+    let componentHasTabularRoot = false;
     const candidateBlocks = [];
     for (const span of spans) {
       const blocks = parseCssBlocks(span);
       for (const block of blocks) {
         if (!block.selector || block.selector.startsWith("@")) continue;
-        const hasTabular = /font-variant-numeric\s*:[^;]*\btabular-nums\b/i.test(block.body) || /font-feature-settings\s*:[^;]*["']tnum["']/i.test(block.body) || /font-family\s*:[^;]*\bmonospace\b/i.test(block.body);
+        const hasInheritableTabular = /font-variant-numeric\s*:[^;]*\btabular-nums\b/i.test(block.body) || /font-feature-settings\s*:[^;]*["']tnum["']/i.test(block.body);
+        const hasTabular = hasInheritableTabular || /(?:font-family|font)\s*:[^;]*\bmonospace\b/i.test(block.body);
+        const overridesTabularNormal = /font-variant-numeric\s*:[^;]*\b(?:normal|proportional-nums)\b/i.test(
+          block.body
+        );
         const parts = block.selector.split(",").map((s) => s.trim()).filter(Boolean);
-        if (hasTabular) {
-          for (const p of parts) tabularSelectors.add(p);
+        if (hasTabular && !overridesTabularNormal) {
+          for (const p of parts) {
+            tabularSelectors.add(p);
+            if (hasInheritableTabular && (HUD_OR_ROOT_CONTAINER_RE.test(p) || rootElementSelectors.has(p))) {
+              componentHasTabularRoot = true;
+            }
+          }
           continue;
         }
-        if (!COUNTER_SELECTOR_RE.test(block.selector)) continue;
-        if (COUNTER_CONTAINER_EXCLUDE_RE.test(block.selector)) continue;
+        if (!isCounterSelector(block.selector)) continue;
         candidateBlocks.push({
           selector: block.selector,
-          startOffset: block.startOffset
+          startOffset: block.startOffset,
+          overridesTabularNormal
         });
       }
     }
     for (const cand of candidateBlocks) {
       const parts = cand.selector.split(",").map((s) => s.trim()).filter(Boolean);
-      const allCovered = parts.length > 0 && parts.every((p) => tabularSelectors.has(p));
+      const isPartCovered = (part) => {
+        if (tabularSelectors.has(part)) return true;
+        if (cand.overridesTabularNormal) return false;
+        if (componentHasTabularRoot) return true;
+        const ancestors = part.split(/\s*(?:>|~|\+|\s)\s*/).slice(0, -1);
+        return ancestors.some((anc) => tabularSelectors.has(anc));
+      };
+      const allCovered = parts.length > 0 && parts.every(isPartCovered);
       if (!allCovered) {
         findings.push(
           makeFinding(
@@ -210,11 +270,15 @@ var missingTabularNumsRule = {
     }
     if (file.ext === ".html" || file.ext === ".svelte" || file.ext === ".vue" || file.ext === ".tsx" || file.ext === ".jsx") {
       const masked = maskHtmlComments(file.content);
-      const inlineRe = /<[a-z0-9-]+\b([^>]*\b(?:class|id)=["'][^"']*(?:score|ammo|timer|combo|fps|counter|hp-val|health-val|countdown)[^"']*["'][^>]*\bstyle=["']([^"']*)["'][^>]*)>/gi;
+      const inlineRe = /<[a-z0-9-]+\b([^>]*\b(?:class|id)=["'][^"']*\b(?:score|ammo|timer|combo|fps|counter|hp-val|health-val|countdown)\b[^"']*["'][^>]*\bstyle=["']([^"']*)["'][^>]*)>/gi;
       let m;
       while ((m = inlineRe.exec(masked)) !== null) {
         const styleAttr = m[2] ?? "";
-        if (!/tabular-nums/i.test(styleAttr) && !/tnum/i.test(styleAttr) && !/monospace/i.test(styleAttr)) {
+        const overridesNormal = /font-variant-numeric\s*:[^;]*\b(?:normal|proportional-nums)\b/i.test(
+          styleAttr
+        );
+        const hasInlineTabular = /tabular-nums/i.test(styleAttr) || /tnum/i.test(styleAttr) || /monospace/i.test(styleAttr);
+        if (overridesNormal || !componentHasTabularRoot && !hasInlineTabular) {
           findings.push(
             makeFinding(
               this,
@@ -337,13 +401,17 @@ var legacy100vhRule = {
   guideId: "tv-ultrawide-and-notch-safe-zones",
   title: "Legacy 100vh game viewport clips under mobile browser chrome",
   keepWhen: "Game viewport or full-screen HUD shell uses raw 100vh without dynamic viewport units (100dvh / 100svh)",
-  dropWhen: "100vh is only used as a progressive-enhancement fallback line immediately followed by 100dvh or 100svh",
+  dropWhen: "100vh is only used as a progressive-enhancement fallback line immediately followed by 100dvh or 100svh, or inside a @supports not (...dvh) fallback block",
   extensions: MARKUP_AND_STYLE_EXTENSIONS,
   scan(file) {
     const findings = [];
     for (const span of extractStyleSpans(file)) {
       for (const block of parseCssBlocks(span)) {
         if (!block.selector || block.selector.startsWith("@")) continue;
+        const inSupportsNotDvh = block.enclosingAtRules?.some(
+          (atRule) => /@supports\s+not\b[^;{}]*(?:dvh|svh)\b/i.test(atRule)
+        );
+        if (inSupportsNotDvh) continue;
         const vhMatch = /\b100vh\b/i.exec(block.body);
         if (!vhMatch) continue;
         if (/\b100(?:dvh|svh)\b/i.test(block.body)) continue;
@@ -609,13 +677,14 @@ var hardcodedKeyboardPromptRule = {
     return findings;
   }
 };
+var INTERACTIVE_FOCUS_SELECTOR_RE = /(?:^|[\s,>+~:])(?:button|a|input|select|textarea|summary)(?=$|[\s,.:#\[>+~])|\[(?:tabindex|role\s*=\s*["']?(?:button|link|menuitem|option|tab|gridcell|slider|switch|checkbox|radio|combobox|listbox|textbox)["']?)\b|[.#](?:stage|menu|dialog)(?:[-_][a-z0-9_-]+)?(?=$|[\s,.:#\[>+~])|(?:^|[\s,>+~.#])(?:[a-z0-9_-]*[-_])?(?:btn|button|stage|menu|dialog|slot|tab|option|choice|control|trigger|focusable)(?=$|[\s,.:#\[>+~])|:(?:focus|focus-within)\b/i;
 var missingFocusVisibleGameMenuRule = {
   id: "missing-focus-visible-game-menu",
   severity: "error",
   guideId: "gamepad-spatial-focus-navigation",
   title: "Menu removes focus outline without :focus-visible replacement",
-  keepWhen: "Game menu stylesheet suppresses focus indicators (outline: none or outline: 0) without providing :focus-visible or explicit custom focus styling",
-  dropWhen: "outline: none is paired with :focus-visible styling (ring, border, box-shadow, transform, or outline)",
+  keepWhen: "Interactive game menu control or focusable stage/dialog (button, a, input, select, [role='button'], [tabindex], .stage, .menu, .dialog) suppresses focus indicators (outline: none or outline: 0) without :focus-visible styling",
+  dropWhen: "outline: none is paired with :focus-visible styling (ring, border, box-shadow, transform, or outline) or applied to non-interactive visual graphics",
   extensions: [".css", ".scss", ".html", ".svelte", ".vue"],
   scan(file) {
     const hasFocusVisibleStyle = /:focus-visible\s*(?:,|\{)[^}]*(?:outline\s*:\s*(?!none|0)|box-shadow|border|ring|transform)/is.test(
@@ -628,6 +697,8 @@ var missingFocusVisibleGameMenuRule = {
     for (const span of extractStyleSpans(file)) {
       for (const block of parseCssBlocks(span)) {
         if (!block.selector || block.selector.startsWith("@")) continue;
+        const isInteractiveTarget = INTERACTIVE_FOCUS_SELECTOR_RE.test(block.selector) || /cursor\s*:\s*pointer\b/i.test(block.body);
+        if (!isInteractiveTarget) continue;
         if (/outline\s*:\s*(?:none|0)\b/i.test(block.body)) {
           findings.push(
             makeFinding(
@@ -699,27 +770,30 @@ var untrappedPauseModalRule = {
   severity: "error",
   guideId: "pause-menu-state-and-focus-trap",
   title: "Pause menu or modal dialog lacks aria-modal and focus trap",
-  keepWhen: 'Pause menu or modal dialog (<dialog> / role="dialog" / .pause-menu / #pause-modal) lacks aria-modal="true", focus trapping / inert background, or Escape/Start close handler',
-  dropWhen: 'Uses native dialog.showModal() or explicitly manages aria-modal="true" + inert/focus-trap + focus restoration on close',
+  keepWhen: 'Non-<dialog> pause menu or modal dialog (role="dialog" / .pause-menu / #pause-modal) lacks aria-modal="true", focus trapping / inert background, or Escape/Start close handler',
+  dropWhen: 'Uses native <dialog> element (with .showModal() / browser top-layer) or explicitly manages aria-modal="true" + inert/focus-trap + focus restoration on close',
   extensions: MARKUP_AND_SCRIPT_EXTENSIONS,
   scan(file) {
     const masked = maskHtmlComments(file.content);
-    const dialogOrPauseRe = /<(dialog\b[^>]*|[a-z0-9-]+\b[^>]*(?:\brole=["']dialog["']|\b(?:class|id)=["'][^"']*(?:pause-menu|pause-modal|pause-overlay|pauseMenu|pauseModal)[^"']*["'])[^>]*)>/gi;
-    const m = dialogOrPauseRe.exec(masked);
-    if (!m) return [];
-    const openTag = m[0];
+    const dialogOrPauseRe = /<([a-z0-9-]+)\b([^>]*(?:\brole=["']dialog["']|\b(?:class|id)=["'][^"']*(?:pause-menu|pause-modal|pause-overlay|pauseMenu|pauseModal)[^"']*["'])[^>]*)>/gi;
     const hasShowModal = /\.showModal\s*\(/.test(file.content);
-    const hasAriaModal = /\baria-modal=["']true["']/i.test(openTag);
     const hasTrapOrInert = /\binert\b/.test(file.content) || /trapFocus|focusTrap|wrapFocus/i.test(file.content) || /["']Tab["']/.test(file.content) && /\.focus\s*\(/.test(file.content);
-    if (!hasShowModal && (!hasAriaModal || !hasTrapOrInert)) {
-      return [
-        makeFinding(
-          this,
-          file,
-          m.index,
-          'Pause/dialog modal lacks proper trapping (use dialog.showModal() or aria-modal="true" with inert background & Tab focus trap).'
-        )
-      ];
+    let m;
+    while ((m = dialogOrPauseRe.exec(masked)) !== null) {
+      const tagName = (m[1] ?? "").toLowerCase();
+      if (tagName === "dialog") continue;
+      const openTag = m[0];
+      const hasAriaModal = /\baria-modal=["']true["']/i.test(openTag);
+      if (!hasShowModal && (!hasAriaModal || !hasTrapOrInert)) {
+        return [
+          makeFinding(
+            this,
+            file,
+            m.index,
+            'Pause/dialog modal lacks proper trapping (use native <dialog> with showModal() or aria-modal="true" with inert background & Tab focus trap).'
+          )
+        ];
+      }
     }
     return [];
   }
@@ -829,21 +903,30 @@ var rafDomLayoutThrashRule = {
     return findings;
   }
 };
+var TEST_FILE_RE = /\.(?:spec|test|e2e)\.[^./]+$/i;
+var OFFSCREEN_CANVAS_CREATE_RE = /\bdocument\.createElement\s*\(\s*["']canvas["']\s*\)|\bnew\s+OffscreenCanvas\b/;
+var DOM_SIZE_MEASUREMENT_RE = /\b(?:clientWidth|clientHeight|offsetWidth|offsetHeight|innerWidth|innerHeight)\b|\bgetBoundingClientRect\s*\(/;
 var unscaledCanvasHidpiRule = {
   id: "unscaled-canvas-hidpi",
   severity: "warn",
   guideId: "hidpi-canvas-hud-rendering",
   title: "Canvas backing buffer sized without devicePixelRatio scaling",
-  keepWhen: "2D or WebGL HUD/game canvas sizes backing buffer from clientWidth/innerWidth or fixed pixels without multiplying by window.devicePixelRatio",
-  dropWhen: "Canvas sizing multiplies by devicePixelRatio (or clamped DPR) and scales the context or shader viewport accordingly",
+  keepWhen: "On-screen 2D or WebGL HUD/game canvas sizes backing buffer from clientWidth/offsetWidth/innerWidth or fixed DOM element dimensions without multiplying by window.devicePixelRatio",
+  dropWhen: "Offscreen/headless canvas (2D textures, sprite atlases, image exports, XR surfaces without DOM layout sizing), test files, or sizing already multiplies by devicePixelRatio",
   extensions: SCRIPT_EXTENSIONS,
   scan(file) {
+    if (TEST_FILE_RE.test(file.relPath)) {
+      return [];
+    }
     const findings = [];
     for (const span of extractScriptSpans(file)) {
       const masked = maskComments(span.content);
       const hasCanvasContext = /\.getContext\s*\(\s*["'](?:2d|webgl|webgl2)["']\s*\)/.test(masked) || /\bcanvas\.(?:width|height)\s*=/.test(masked);
       if (!hasCanvasContext) continue;
       if (/devicePixelRatio|\bdpr\b/i.test(masked)) continue;
+      if (OFFSCREEN_CANVAS_CREATE_RE.test(masked) && !DOM_SIZE_MEASUREMENT_RE.test(masked)) {
+        continue;
+      }
       const sizeAssignRe = /[a-zA-Z0-9_$]+\.(?:width|height)\s*=\s*([^;\n]+)/g;
       let m;
       while ((m = sizeAssignRe.exec(masked)) !== null) {
